@@ -1,5 +1,5 @@
-import DashboardLayout from "@/components/layout/DashboardLayout";
+import HomeBoard from "@/components/home/HomeBoard";
 
 export default function Home() {
-    return <DashboardLayout />;
+    return <HomeBoard />;
 }

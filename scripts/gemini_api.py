@@ -32,7 +32,8 @@ Tu es le backend de l'application LifeBoard.
 Réponds UNIQUEMENT avec un JSON valide.
 Aucun texte, aucune explication, aucun markdown, aucun ```json.
 
-Génère un planning de 7 dîners pour une personne.
+Génère une sélection libre de 7 idées de dîners pour une personne.
+Les dates et jours sont uniquement des identifiants techniques pour les images et la compatibilité du JSON ; ne propose aucun ordre de consommation ni aucun jour obligatoire. Chaque recette doit pouvoir être préparée indépendamment des autres.
 
 Paramètres d'entrée :
 
