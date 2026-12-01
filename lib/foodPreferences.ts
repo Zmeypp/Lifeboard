@@ -1,9 +1,111 @@
 export type Exclusion = {
     name: string;
-    mode: "total" | "fresh" | "except" | "limit" | "avoid";
+    mode: "total" | "fresh" | "except" | "limit" | "avoid" | "family";
     exceptions: string[];
     maximum: number;
+    familyRules?: FamilyRules;
 };
+export type FoodRule = "allow" | "deny";
+export const foodGroups = [
+    {
+        id: "raw",
+        label: "Produits bruts / frais",
+        description:
+            "Produit brut, découpes fraîches ou surgelées non préparées.",
+    },
+    {
+        id: "deli",
+        label: "Charcuteries",
+        description:
+            "Charcuteries, salaisons, jambons, saucisses et viandes fumées.",
+    },
+    {
+        id: "breaded",
+        label: "Produits panés",
+        description: "Nuggets, tenders, cordons-bleus et produits panés.",
+    },
+    {
+        id: "prepared",
+        label: "Plats préparés",
+        description:
+            "Plats composés et recettes prêtes, y compris gyozas, nems, raviolis et pizzas.",
+    },
+    {
+        id: "sauce",
+        label: "Bouillons et sauces",
+        description: "Bouillons, fonds, extraits, sauces et condiments.",
+    },
+    {
+        id: "processed",
+        label: "Autres produits transformés",
+        description:
+            "Conserves, produits cuits ou transformés non classés précédemment.",
+    },
+    {
+        id: "other",
+        label: "Autres produits du catalogue",
+        description:
+            "Autres produits identifiés de la famille ; ne présume pas que tout produit inconnu appartient à cette catégorie.",
+    },
+] as const;
+export type FoodGroupId = (typeof foodGroups)[number]["id"];
+export type FamilyRules = {
+    base: FoodRule;
+    groups: Partial<Record<FoodGroupId, FoodRule>>;
+    products: { name: string; rule: FoodRule }[];
+};
+export function legacyFamilyRules(e: Exclusion): FamilyRules {
+    return e.mode === "family" && e.familyRules
+        ? e.familyRules
+        : {
+              base: "deny",
+              groups: {},
+              products:
+                  e.mode !== "total"
+                      ? e.exceptions.map((name) => ({ name, rule: "allow" }))
+                      : [],
+          };
+}
+export function effectiveFoodRule(
+    rules: FamilyRules,
+    group: FoodGroupId,
+    name: string,
+): FoodRule {
+    const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/œ/g, "oe").trim();
+    return (
+        rules.products.find(
+            (p) =>
+                fold(p.name) === fold(name),
+        )?.rule ??
+        rules.groups[group] ??
+        rules.base
+    );
+}
+function validFamilyRules(r: unknown): r is FamilyRules {
+    if (!r || typeof r !== "object") return false;
+    const v = r as FamilyRules;
+    return (
+        ["allow", "deny"].includes(v.base) &&
+        !!v.groups &&
+        typeof v.groups === "object" &&
+        !Array.isArray(v.groups) &&
+        Object.entries(v.groups).every(
+            ([k, x]) =>
+                foodGroups.some((g) => g.id === k) &&
+                ["allow", "deny"].includes(x),
+        ) &&
+        Array.isArray(v.products) &&
+        v.products.length <= 500 &&
+        v.products.every(
+            (p) =>
+                p &&
+                typeof p.name === "string" &&
+                p.name.trim().length > 0 &&
+                p.name.length <= 200 &&
+                ["allow", "deny"].includes(p.rule),
+        )
+    );
+}
 export type FoodPreferences = {
     budget: number;
     count: number;
@@ -151,9 +253,14 @@ export function validPreferences(p: unknown): p is FoodPreferences {
             (e) =>
                 e &&
                 short(e.name) &&
-                ["total", "fresh", "except", "limit", "avoid"].includes(
-                    e.mode,
-                ) &&
+                [
+                    "total",
+                    "fresh",
+                    "except",
+                    "limit",
+                    "avoid",
+                    "family",
+                ].includes(e.mode) &&
                 Array.isArray(e.exceptions) &&
                 e.exceptions.length <= 50 &&
                 e.exceptions.every(
@@ -162,7 +269,11 @@ export function validPreferences(p: unknown): p is FoodPreferences {
                         s.trim().length > 0 &&
                         s.length <= 200,
                 ) &&
-                int(e.maximum, 0, 14),
+                int(e.maximum, 0, 14) &&
+                (e.mode === "family"
+                    ? validFamilyRules(e.familyRules)
+                    : e.familyRules === undefined ||
+                      validFamilyRules(e.familyRules)),
         )
     );
 }

@@ -1,7 +1,12 @@
 import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { ingredientSuggestions, wishSuggestions } from "./foodPreferences";
+import {
+    ingredientSuggestions,
+    wishSuggestions,
+    foodGroups,
+    type FoodGroupId,
+} from "./foodPreferences";
 
 export type CatalogKind = "ingredient" | "dish" | "exception";
 type Source = "ingredients" | "categories";
@@ -129,6 +134,15 @@ const exceptionAliases: Record<string, string[]> = {
         "Poulet rôti",
         "Nuggets de poulet",
         "Bouillon de poulet",
+        "Gyozas de poulet",
+        "Nems au poulet",
+        "Raviolis au poulet",
+        "Tenders de poulet",
+        "Cordon-bleu de poulet",
+        "Poulet au curry",
+        "Pizza au poulet",
+        "Wrap au poulet",
+        "Fond de volaille",
     ],
     dinde: [
         "Jambon de dinde",
@@ -322,5 +336,119 @@ export async function searchFood(
             ingredients: ingredients?.entries.length ?? 0,
             categories: categories?.entries.length ?? 0,
         },
+    };
+}
+
+export type FamilyProduct = { name: string; aliases: string[] };
+export type FamilyGroup = {
+    id: FoodGroupId;
+    label: string;
+    description: string;
+    items: FamilyProduct[];
+};
+function classifyProduct(label: string, context: string): FoodGroupId {
+    const name = normalizeFood(label);
+    const hint = normalizeFood(context);
+    const match = (pattern: RegExp) => pattern.test(name) || pattern.test(hint);
+    if (
+        match(
+            /\b(bouillons?|fonds? de|extraits?|sauces?|aromes?|condiments?|jus de cuisson)\b/,
+        )
+    )
+        return "sauce";
+    if (
+        match(
+            /\b(gyozas?|nems?|raviolis?|pizzas?|wraps?|sandwichs?|curry|salades?|gratins?|plats prepares?|plats cuisines?|dumplings?|lasagnes?|quiches?|soupes?|bouchées|brochettes?|meals|prepared dishes)\b/,
+        )
+    )
+        return "prepared";
+    if (
+        match(
+            /\b(panes?|panees?|nuggets?|tenders?|cordons? bleus?|croquettes?|breaded|battered)\b/,
+        )
+    )
+        return "breaded";
+    if (
+        match(
+            /\b(jambons?|charcuteries?|saucisses?|saucissons?|lardons?|bacon|fumee?s?|salaisons?|mortadelles?|chorizos?|deli|sausages?|cured)\b/,
+        )
+    )
+        return "deli";
+    if (
+        match(
+            /\b(conserves?|cuits?|cuites?|rotis?|roti|seches?|deshydrates?|poudres?|marines?|transformes?|canned|cooked|processed)\b/,
+        )
+    )
+        return "processed";
+    if (
+        match(
+            /\b(frais|fraiches?|crus?|crues?|entiers?|aiguillettes?|escalopes?|blancs?|cuisses?|filets?|pilons?|steaks?|hache|hach(es|ee)|viandes?|poissons?|champignons?|legumes?|fruits?|grains?|raw|fresh|breasts?|fillets?)\b/,
+        )
+    )
+        return "raw";
+    return "other";
+}
+export function buildFamilyGroups(
+    ingredients: CatalogEntry[],
+    categories: CatalogEntry[],
+    family: string,
+): FamilyGroup[] {
+    const groups: FamilyGroup[] = foodGroups.map((g) => ({ ...g, items: [] }));
+    const seen = new Set<string>();
+    function add(label: string, aliases: string[], context: string) {
+        if (
+            !label ||
+            label.length > 100 ||
+            familyWords(label) === familyWords(family)
+        )
+            return;
+        const key = normalizeFood(label);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        const id = classifyProduct(label, context);
+        groups
+            .find((g) => g.id === id)!
+            .items.push({
+                name: label[0].toUpperCase() + label.slice(1),
+                aliases: aliases.slice(0, 20),
+            });
+    }
+    const seed = exceptionAliases[familyWords(family)] ?? [];
+    for (const label of seed) add(label, [], "");
+    for (const entries of [ingredients, categories]) {
+        const map = new Map(entries.map((e) => [e.id, e]));
+        for (const e of familyEntries(entries, family)) {
+            const parents = e.parents.map(
+                (p) => map.get(p)?.label || p.split(":").pop() || "",
+            );
+            add(
+                e.label,
+                e.aliases,
+                [e.id.split(":").pop(), ...parents].join(" "),
+            );
+        }
+    }
+    return groups.map((g) => ({
+        ...g,
+        items: g.items.sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    }));
+}
+export async function getFoodFamily(family: string) {
+    const [ingredients, categories] = await Promise.all([
+        loadSource("ingredients"),
+        loadSource("categories"),
+    ]);
+    return {
+        groups: buildFamilyGroups(
+            ingredients?.entries ?? [],
+            categories?.entries ?? [],
+            family,
+        ),
+        catalog:
+            ingredients && categories
+                ? "complete"
+                : ingredients || categories
+                  ? "partial"
+                  : "fallback",
     };
 }

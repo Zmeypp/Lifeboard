@@ -20,6 +20,7 @@ import {
     defaultSlots,
 } from "@/lib/foodPreferences";
 import useTouchScroll from "@/hooks/useTouchScroll";
+import FamilyRulesPanel from "./FamilyRulesPanel";
 
 function SearchAdd({
     label,
@@ -429,146 +430,44 @@ export default function FoodPreferences({
                         réussie. Les autres restent en attente.
                     </p>
                 </section>
-                <section className="lb-panel space-y-3">
-                    <h2 className="text-xl font-bold">
-                        Aliments à exclure ou limiter
-                    </h2>
-                    <p className="text-sm text-slate-400">
-                        Ajoute une famille d’aliments : inutile de saisir chaque
-                        découpe.
-                    </p>
-                    <SearchAdd
-                        label="Un ingrédient…"
-                        options={ingredientSuggestions}
-                        existing={value.exclusions.map((e) => e.name)}
-                        onAdd={(name) =>
-                            set({
-                                exclusions: [
-                                    ...value.exclusions,
-                                    {
-                                        name,
-                                        mode: "total",
-                                        exceptions: [],
-                                        maximum: 1,
-                                    },
-                                ],
-                            })
-                        }
-                    />
-                    {value.exclusions.map((e, i) => (
-                        <div
-                            key={e.name}
-                            className="rounded-xl bg-white/5 p-3 space-y-2"
-                        >
-                            <div className="flex justify-between items-center">
-                                <strong>{e.name}</strong>
-                                <button
-                                    className="lb-icon"
-                                    aria-label={`Retirer ${e.name}`}
-                                    onClick={() =>
-                                        set({
-                                            exclusions: value.exclusions.filter(
-                                                (_, j) => j !== i,
-                                            ),
-                                        })
-                                    }
-                                >
-                                    <X size={18} />
-                                </button>
-                            </div>
-                            <select
-                                className="lb-select w-full"
-                                aria-label={`Exclusion de ${e.name}`}
-                                value={e.mode}
-                                onChange={(v) =>
-                                    update(i, {
-                                        mode: v.target
-                                            .value as Exclusion["mode"],
-                                    })
-                                }
-                            >
-                                {modes.map((m) => (
-                                    <option key={m.value} value={m.value}>
-                                        {m.label}
-                                    </option>
-                                ))}
-                            </select>
-                            <p className="text-xs text-slate-400">
-                                {
-                                    modes.find((m) => m.value === e.mode)
-                                        ?.description
-                                }
-                            </p>
-                            {e.mode === "limit" && (
-                                <label className="text-sm">
-                                    Maximum de recettes
-                                    <input
-                                        type="number"
-                                        className="input"
-                                        min={0}
-                                        max={14}
-                                        value={e.maximum}
-                                        onChange={(x) => {
-                                            const n = Number(x.target.value);
-                                            if (
-                                                Number.isInteger(n) &&
-                                                n >= 0 &&
-                                                n <= 14
-                                            )
-                                                update(i, { maximum: n });
-                                        }}
-                                    />
-                                </label>
-                            )}
-                            {e.mode !== "total" && (
-                                <div className="space-y-2">
-                                    <p className="font-medium text-sm text-slate-300">
-                                        Exceptions autorisées pour {e.name}
-                                    </p>
-                                    <SearchAdd
-                                        label={`Ajouter une exception pour ${e.name}`}
-                                        kind="exception"
-                                        family={e.name}
-                                        existing={e.exceptions}
-                                        onAdd={(s) =>
-                                            update(i, {
-                                                exceptions: [
-                                                    ...e.exceptions,
-                                                    s,
-                                                ],
-                                            })
-                                        }
-                                    />
-                                    <div className="flex flex-wrap gap-2">
-                                        {e.exceptions.map((s) => (
-                                            <div
-                                                key={s}
-                                                className="flex items-center gap-2 rounded-xl border border-teal-400/30 bg-teal-500/10 px-3 py-2 text-sm text-teal-200"
-                                            >
-                                                <span>{s}</span>
-                                                <button
-                                                    aria-label={`Retirer l’exception ${s}`}
-                                                    className="lb-icon !min-h-7 !p-1"
-                                                    onClick={() =>
-                                                        update(i, {
-                                                            exceptions:
-                                                                e.exceptions.filter(
-                                                                    (x) =>
-                                                                        x !== s,
-                                                                ),
-                                                        })
-                                                    }
-                                                >
-                                                    <X size={15} />
-                                                </button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    ))}
-                </section>
+                <FamilyRulesPanel
+                    exclusions={value.exclusions}
+                    onChange={(exclusions) => set({ exclusions })}
+                    addControl={
+                        <SearchAdd
+                            label="Ajouter une famille"
+                            options={ingredientSuggestions}
+                            existing={value.exclusions.map((e) => e.name)}
+                            onAdd={(name) =>
+                                set({
+                                    exclusions: [
+                                        ...value.exclusions,
+                                        {
+                                            name,
+                                            mode: "family",
+                                            exceptions: [],
+                                            maximum: 1,
+                                            familyRules: {
+                                                base: "deny",
+                                                groups: {},
+                                                products: [],
+                                            },
+                                        },
+                                    ],
+                                })
+                            }
+                        />
+                    }
+                    addProduct={(family, existing, onAdd) => (
+                        <SearchAdd
+                            label={`Ajouter un produit pour ${family}`}
+                            kind="exception"
+                            family={family}
+                            existing={existing}
+                            onAdd={onAdd}
+                        />
+                    )}
+                />
                 <section className="lb-panel space-y-3">
                     <h2 className="flex items-center gap-2 text-xl font-bold">
                         <ChefHat size={22} /> Équipements disponibles
