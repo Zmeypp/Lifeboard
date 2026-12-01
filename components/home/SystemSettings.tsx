@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { withLocation, type AppSettings } from "@/data/settings";
 import CityPicker from "./CityPicker";
 import OsUpdates from "./OsUpdates";
+import MobileInstall from "./MobileInstall";
 
 type UpdateStatus = {
     updateAvailable: boolean;
@@ -359,6 +360,7 @@ export default function SystemSettings({
                     </button>
                 </div>
             </section>
+            <MobileInstall />
             <OsUpdates onBusyChange={setOsBusy} blocked={updating || blocked} />
             {confirm && (
                 <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-5 backdrop-blur-sm">
