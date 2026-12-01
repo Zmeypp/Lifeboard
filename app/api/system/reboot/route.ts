@@ -7,6 +7,22 @@ import os from "node:os";
 let isUpdating = false;
 
 export async function POST(request: NextRequest) {
+    let mode: "update" | "restart" = "update";
+    // Older versions sent an empty POST; retain that update behavior.
+    const raw = await request.text();
+    if (raw) {
+        try {
+            const body = JSON.parse(raw);
+            if (body?.mode !== "update" && body?.mode !== "restart")
+                throw Error();
+            mode = body.mode;
+        } catch {
+            return NextResponse.json(
+                { message: "Action système invalide." },
+                { status: 400 },
+            );
+        }
+    }
     if (process.platform !== "linux") {
         return NextResponse.json(
             {
@@ -126,7 +142,7 @@ export async function POST(request: NextRequest) {
     try {
         const updateProcess = spawn(
             "/bin/bash",
-            [scriptPath, projectDirectory],
+            [scriptPath, projectDirectory, mode],
             {
                 cwd: projectDirectory,
                 detached: true,
@@ -154,7 +170,9 @@ export async function POST(request: NextRequest) {
             }
 
             isUpdating = false;
-            release();
+            // A successful reboot request keeps the lock until the next boot.
+            // Otherwise a late OS update could begin during shutdown.
+            if (code !== 0) release();
         });
 
         updateProcess.unref();
@@ -168,7 +186,10 @@ export async function POST(request: NextRequest) {
             {
                 ok: true,
                 message:
-                    "Mise à jour lancée. Le Raspberry Pi redémarrera après la compilation.",
+                    mode === "restart"
+                        ? "Redémarrage du Raspberry Pi demandé."
+                        : "Mise à jour lancée. Le Raspberry Pi redémarrera après la compilation.",
+                mode,
             },
             {
                 status: 202,

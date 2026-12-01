@@ -13,6 +13,7 @@ type RebootStatus = {
     error: string | null;
     updatedAt?: string;
     bootId?: string | null;
+    mode?: "update" | "restart";
 };
 
 const statusFile = path.join(os.homedir(), "lifeboard-update-status.json");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppSettings } from "@/data/settings";
 import OsUpdates from "./OsUpdates";
 
@@ -14,6 +14,7 @@ type Progress = {
     progress: number;
     message: string;
     error: string | null;
+    mode?: "update" | "restart";
 };
 const KEY = "lifeboard-reboot-in-progress";
 
@@ -26,8 +27,14 @@ export default function SystemSettings({
 }) {
     const [status, setStatus] = useState<UpdateStatus | null>(null);
     const [checking, setChecking] = useState(false);
+    const [checkError, setCheckError] = useState("");
+    const [lastChecked, setLastChecked] = useState<Date | null>(null);
+    const checkingRef = useRef(false);
     const [error, setError] = useState("");
     const [confirm, setConfirm] = useState(false);
+    const [actionMode, setActionMode] = useState<"update" | "restart">(
+        "restart",
+    );
     const [updating, setUpdating] = useState(false);
     const [progress, setProgress] = useState<Progress | null>(null);
     const justStarted = useRef(false);
@@ -38,6 +45,10 @@ export default function SystemSettings({
         kind: string | null;
     } | null>(null);
     const blocked = osBusy || operationLock === null || operationLock.busy;
+    const canCheck =
+        operationLock !== null &&
+        operationLock.kind !== "lifeboard" &&
+        !updating;
 
     useEffect(() => {
         let active = true;
@@ -61,26 +72,44 @@ export default function SystemSettings({
         };
     }, []);
 
-    async function check() {
+    const check = useCallback(async () => {
+        if (checkingRef.current) return;
+        checkingRef.current = true;
         setChecking(true);
-        setError("");
         try {
             const response = await fetch("/api/system/update-status", {
                 cache: "no-store",
+                signal: AbortSignal.timeout(40000),
             });
             const data = await response.json();
             if (!response.ok)
                 throw new Error(data.message || "Vérification impossible");
             setStatus(data);
+            setCheckError("");
+            setLastChecked(new Date());
         } catch (e) {
-            setError(String(e));
+            setCheckError(String(e));
         } finally {
+            checkingRef.current = false;
             setChecking(false);
         }
-    }
+    }, []);
 
     useEffect(() => {
+        if (!canCheck) return;
         void check();
+        const timer = setInterval(() => void check(), 15000);
+        const onFocus = () => void check();
+        window.addEventListener("focus", onFocus);
+        window.addEventListener("online", onFocus);
+        return () => {
+            clearInterval(timer);
+            window.removeEventListener("focus", onFocus);
+            window.removeEventListener("online", onFocus);
+        };
+    }, [check, canCheck]);
+
+    useEffect(() => {
         let cancelled = false;
         async function restore() {
             try {
@@ -89,8 +118,9 @@ export default function SystemSettings({
                 });
                 if (!res.ok) return;
                 const next: Progress = await res.json();
-                if (cancelled) return;
+                if (cancelled || justStarted.current) return;
                 if (next.status === "running" || next.status === "rebooting") {
+                    setActionMode(next.mode ?? "update");
                     setProgress(next);
                     setUpdating(true);
                     setConfirm(true);
@@ -140,6 +170,7 @@ export default function SystemSettings({
                 }
                 observedRun = true;
                 setProgress(next);
+                if (next.mode) setActionMode(next.mode);
                 if (next.status === "error") {
                     localStorage.removeItem(KEY);
                     setUpdating(false);
@@ -162,10 +193,10 @@ export default function SystemSettings({
             cancelled = true;
             clearInterval(timer);
         };
-    }, [updating]);
+    }, [updating, check]);
 
     async function install() {
-        if (blocked) return;
+        if (blocked || (actionMode === "update" && checkingRef.current)) return;
         setError("");
         setCompleted(false);
         justStarted.current = true;
@@ -174,11 +205,19 @@ export default function SystemSettings({
         setProgress({
             status: "running",
             progress: 1,
-            message: "Préparation…",
+            message:
+                actionMode === "restart"
+                    ? "Préparation du redémarrage…"
+                    : "Préparation de la mise à jour…",
             error: null,
+            mode: actionMode,
         });
         try {
-            const res = await fetch("/api/system/reboot", { method: "POST" });
+            const res = await fetch("/api/system/reboot", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mode: actionMode }),
+            });
             const data = await res.json();
             if (!res.ok)
                 throw new Error(
@@ -191,6 +230,9 @@ export default function SystemSettings({
             setError(String(e));
         }
     }
+
+    const updateAvailable = status?.updateAvailable === true && !checkError;
+    const nextMode = updateAvailable ? "update" : "restart";
 
     return (
         <div className="grid gap-5 lg:grid-cols-2">
@@ -264,17 +306,50 @@ export default function SystemSettings({
                     Récupération GitHub, compilation et redémarrage automatique
                     du Raspberry Pi.
                 </p>
-                <div className="rounded-xl bg-white/5 p-4" role="status">
-                    {checking
-                        ? "Vérification…"
-                        : status?.updateAvailable
-                          ? `${status.behindCount ?? "De nouvelles"} modification(s) disponible(s)`
-                          : status
-                            ? "LifeBoard est à jour"
-                            : "Statut indisponible"}
+                <div
+                    className={`rounded-xl p-4 ${updateAvailable ? "border border-teal-400/30 bg-teal-500/10" : "bg-white/5"}`}
+                    role="status"
+                >
+                    <p
+                        className={
+                            updateAvailable ? "font-bold text-teal-300" : ""
+                        }
+                    >
+                        {checkError
+                            ? "Vérification GitHub indisponible"
+                            : status?.updateAvailable
+                              ? `${status.behindCount ?? 1} mise${(status.behindCount ?? 1) > 1 ? "s" : ""} à jour en attente`
+                              : status
+                                ? "LifeBoard est à jour"
+                                : checking
+                                  ? "Vérification…"
+                                  : "Statut indisponible"}
+                    </p>
                     {status?.branch && (
                         <span className="block text-sm text-slate-400">
                             Branche : {status.branch}
+                        </span>
+                    )}
+                    {checking && status && (
+                        <span className="block text-xs text-slate-400">
+                            Vérification en arrière-plan…
+                        </span>
+                    )}
+                    {lastChecked && (
+                        <span className="block text-xs text-slate-400">
+                            Dernière vérification :{" "}
+                            {lastChecked.toLocaleTimeString("fr-FR", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                second: "2-digit",
+                            })}{" "}
+                            · automatique toutes les 15 s
+                        </span>
+                    )}
+                    {checkError && (
+                        <span className="block break-words text-xs text-amber-300">
+                            {checkError} · Le redémarrage simple reste
+                            disponible.
                         </span>
                     )}
                 </div>
@@ -304,17 +379,24 @@ export default function SystemSettings({
                 <div className="flex flex-wrap gap-3">
                     <button
                         className="lb-secondary"
-                        disabled={checking || updating}
+                        disabled={checking || !canCheck}
                         onClick={() => void check()}
                     >
                         Vérifier
                     </button>
                     <button
                         className="lb-primary"
-                        disabled={updating || blocked}
-                        onClick={() => setConfirm(true)}
+                        disabled={
+                            updating || blocked || (checking && updateAvailable)
+                        }
+                        onClick={() => {
+                            setActionMode(nextMode);
+                            setConfirm(true);
+                        }}
                     >
-                        Mettre à jour et redémarrer
+                        {updateAvailable
+                            ? "Mettre à jour et redémarrer"
+                            : "Redémarrer"}
                     </button>
                 </div>
             </section>
@@ -329,15 +411,30 @@ export default function SystemSettings({
                     >
                         <h2 className="text-2xl font-bold">
                             {updating
-                                ? "Mise à jour en cours"
-                                : "Mettre à jour LifeBoard ?"}
+                                ? actionMode === "restart"
+                                    ? "Redémarrage en cours"
+                                    : "Mise à jour en cours"
+                                : actionMode === "restart"
+                                  ? "Redémarrer le Raspberry Pi ?"
+                                  : "Mettre à jour LifeBoard ?"}
                         </h2>
                         <p className="text-slate-300">
                             {updating
                                 ? (progress?.message ?? "Préparation…")
-                                : "Le Raspberry Pi va compiler la nouvelle version, puis redémarrer. Ne coupe pas son alimentation."}
+                                : actionMode === "restart"
+                                  ? "Le Raspberry Pi va redémarrer sans téléchargement ni compilation. LifeBoard se relancera automatiquement en mode kiosque."
+                                  : "Le Raspberry Pi va compiler la nouvelle version, puis redémarrer. Ne coupe pas son alimentation."}
                         </p>
-                        {updating && (
+                        {updating && actionMode === "restart" && (
+                            <>
+                                <div className="lb-update-indeterminate" />
+                                <p className="text-xs text-slate-400">
+                                    LifeBoard reviendra automatiquement après le
+                                    démarrage du Raspberry Pi.
+                                </p>
+                            </>
+                        )}
+                        {updating && actionMode === "update" && (
                             <>
                                 <div
                                     className="lb-update-track"
@@ -377,7 +474,10 @@ export default function SystemSettings({
                                 </button>
                                 <button
                                     className="lb-primary"
-                                    disabled={blocked}
+                                    disabled={
+                                        blocked ||
+                                        (actionMode === "update" && checking)
+                                    }
                                     onClick={() => void install()}
                                 >
                                     Confirmer

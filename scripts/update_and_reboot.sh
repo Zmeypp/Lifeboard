@@ -3,6 +3,7 @@
 set -uo pipefail
 
 LIFEBOARD_DIR="${1:-}"
+ACTION_MODE="${2:-update}"
 LOG_DIR="$HOME/lifeboard-update-logs"
 LOG_FILE="$LOG_DIR/update-$(date +%Y-%m-%d_%H-%M-%S).log"
 
@@ -26,6 +27,7 @@ write_status() {
     PROGRESS="$progress" \
     MESSAGE="$message" \
     ERROR_MESSAGE="$error" \
+    ACTION_MODE="$ACTION_MODE" \
     STATUS_FILE="$STATUS_FILE" \
     python3 - <<'PY'
 import json
@@ -41,6 +43,7 @@ data = {
     "progress": int(os.environ["PROGRESS"]),
     "message": os.environ["MESSAGE"],
     "error": os.environ["ERROR_MESSAGE"] or None,
+    "mode": os.environ["ACTION_MODE"],
     "updatedAt": datetime.now(timezone.utc).isoformat(),
     "bootId": Path("/proc/sys/kernel/random/boot_id").read_text().strip() if Path("/proc/sys/kernel/random/boot_id").exists() else None,
 }
@@ -57,16 +60,37 @@ PY
 fail() {
     echo ""
     echo "ERREUR : $1"
-    echo "La mise à jour est interrompue."
+    echo "L'opération est interrompue."
 
     write_status \
     "error" \
     "${CURRENT_PROGRESS:-0}" \
-    "La mise à jour a échoué." \
+    "L'opération a échoué." \
     "$1"
 
     exit 1
 }
+
+restart_only() {
+    ACTION_MODE="restart"
+    CURRENT_PROGRESS=100
+    # A previous interrupted deployment must not silently be published by a
+    # reboot that the user explicitly requested without updating.
+    if [ -f "$BUILD_DIR/.lifeboard-update-ready" ]; then
+        fail "Une mise à jour LifeBoard est déjà préparée. Termine cette mise à jour avant de redémarrer."
+    fi
+    write_status "rebooting" "$CURRENT_PROGRESS" "Redémarrage du Raspberry Pi sans compilation…"
+    sync
+    sleep 3
+    sudo -n /usr/sbin/reboot || fail "Impossible de redémarrer le Raspberry Pi."
+    exit 0
+}
+
+case "$ACTION_MODE" in
+    restart) restart_only ;;
+    update) ;;
+    *) fail "Action système invalide." ;;
+esac
 
 run_with_progress() {
     local start_progress="$1"
@@ -149,6 +173,16 @@ if ! git show-ref \
     "refs/remotes/origin/$BRANCH"
 then
     fail "La branche distante origin/$BRANCH est introuvable."
+fi
+
+# Re-check after fetch. A stale UI notification must not trigger a useless
+# clone or npm build when the installed branch is already current.
+BEHIND_COUNT="$(git rev-list --count "HEAD..origin/$BRANCH")" ||
+fail "Impossible de comparer la version locale à GitHub."
+
+if [ "$BEHIND_COUNT" = "0" ]; then
+    echo "Aucune mise à jour disponible : redémarrage simple."
+    restart_only
 fi
 
 CURRENT_PROGRESS=18
