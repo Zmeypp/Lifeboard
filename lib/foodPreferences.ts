@@ -1,7 +1,7 @@
 export type Exclusion = {
     name: string;
     mode: "total" | "fresh" | "except" | "limit" | "avoid";
-    exceptions: string;
+    exceptions: string[];
     maximum: number;
 };
 export type FoodPreferences = {
@@ -119,8 +119,8 @@ export const defaultFoodPreferences: FoodPreferences = {
     difficulty: "easy",
     meatRequired: true,
     exclusions: [
-        { name: "Champignons", mode: "total", exceptions: "", maximum: 0 },
-        { name: "Poisson", mode: "total", exceptions: "", maximum: 0 },
+        { name: "Champignons", mode: "total", exceptions: [], maximum: 0 },
+        { name: "Poisson", mode: "total", exceptions: [], maximum: 0 },
     ],
     equipment: [],
     favorites: [],
@@ -154,11 +154,44 @@ export function validPreferences(p: unknown): p is FoodPreferences {
                 ["total", "fresh", "except", "limit", "avoid"].includes(
                     e.mode,
                 ) &&
-                typeof e.exceptions === "string" &&
-                e.exceptions.length <= 200 &&
+                Array.isArray(e.exceptions) &&
+                e.exceptions.length <= 50 &&
+                e.exceptions.every(
+                    (s) =>
+                        typeof s === "string" &&
+                        s.trim().length > 0 &&
+                        s.length <= 200,
+                ) &&
                 int(e.maximum, 0, 14),
         )
     );
+}
+// Previous LifeBoard versions stored exceptions as one text field. Preserve
+// existing preferences and migrate comma/semicolon-separated values in place.
+export function normalizePreferences(input: unknown): FoodPreferences | null {
+    if (!input || typeof input !== "object") return null;
+    const raw = input as Record<string, unknown>;
+    const candidate = {
+        ...raw,
+        exclusions: Array.isArray(raw.exclusions)
+            ? raw.exclusions.map((e) =>
+                  e && typeof e === "object" && typeof e.exceptions === "string"
+                      ? {
+                            ...e,
+                            exceptions: [
+                                ...new Set(
+                                    e.exceptions
+                                        .split(/[,;\n]+/)
+                                        .map((s: string) => s.trim())
+                                        .filter(Boolean),
+                                ),
+                            ],
+                        }
+                      : e,
+              )
+            : raw.exclusions,
+    };
+    return validPreferences(candidate) ? candidate : null;
 }
 export function validSlots(
     slots: unknown,

@@ -2,7 +2,7 @@ import { NextResponse, NextRequest } from "next/server";
 import {
     defaultFoodPreferences,
     defaultSlots,
-    validPreferences,
+    normalizePreferences,
     validSlots,
 } from "@/lib/foodPreferences";
 import { spawn } from "child_process";
@@ -63,12 +63,10 @@ export async function POST(request: NextRequest) {
         const raw = await request.text();
         if (raw) {
             const body = JSON.parse(raw);
-            if (
-                !validPreferences(body.preferences) ||
-                !validSlots(body.slots, body.preferences)
-            )
+            const normalized = normalizePreferences(body.preferences);
+            if (!normalized || !validSlots(body.slots, normalized))
                 throw Error();
-            preferences = body.preferences;
+            preferences = normalized;
             slots = body.slots;
         }
     } catch {

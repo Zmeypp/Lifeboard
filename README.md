@@ -18,6 +18,10 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+## Catalogue alimentaire
+
+LifeBoard utilise les taxonomies publiques [Open Food Facts](https://world.openfoodfacts.org/) (`ingredients.full.json` et `categories.full.json`) sous licence [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Les fichiers sont téléchargés à la première recherche et une copie de recherche en français est conservée localement dans `~/.cache/lifeboard-food-catalog`. Elle reste disponible hors connexion et est actualisée périodiquement. Les suggestions locales de secours et la saisie manuelle restent disponibles si le téléchargement échoue.
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Learn More

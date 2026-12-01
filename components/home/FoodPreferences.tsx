@@ -23,18 +23,27 @@ import useTouchScroll from "@/hooks/useTouchScroll";
 
 function SearchAdd({
     label,
-    options,
+    options = [],
     existing,
     onAdd,
+    kind = "ingredient",
+    family = "",
 }: {
     label: string;
-    options: string[];
+    options?: string[];
     existing: string[];
     onAdd: (s: string) => void;
+    kind?: "ingredient" | "dish" | "exception";
+    family?: string;
 }) {
     const [q, setQ] = useState("");
     const [open, setOpen] = useState(false);
     const [height, setHeight] = useState<number | null>(null);
+    const [remote, setRemote] = useState<string[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [catalog, setCatalog] = useState<
+        "complete" | "partial" | "fallback" | null
+    >(null);
     const input = useRef<HTMLInputElement>(null);
     const scroll = useTouchScroll();
     useEffect(() => {
@@ -50,20 +59,62 @@ function SearchAdd({
             window.removeEventListener("resize", resize);
         };
     }, [open]);
-    const normalized = q.trim().toLowerCase();
-    const found = options
-        .filter(
-            (s) =>
-                s.toLowerCase().includes(normalized) &&
-                !existing.some((x) => x.toLowerCase() === s.toLowerCase()),
-        )
+    useEffect(() => {
+        if (!open) return;
+        let cancelled = false;
+        const controller = new AbortController();
+        setRemote([]);
+        setLoading(true);
+        const timer = setTimeout(async () => {
+            try {
+                const params = new URLSearchParams({
+                    kind,
+                    q: q.trim(),
+                    family,
+                });
+                const res = await fetch(`/api/food-catalog?${params}`, {
+                    cache: "no-store",
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw Error();
+                const data = await res.json();
+                if (!cancelled) {
+                    setRemote(Array.isArray(data.results) ? data.results : []);
+                    setCatalog(data.catalog ?? "fallback");
+                }
+            } catch {
+                if (!cancelled && !controller.signal.aborted)
+                    setCatalog("fallback");
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        }, 250);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [open, q, kind, family]);
+    const fold = (s: string) =>
+        s
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .replace(/œ/g, "oe")
+            .trim();
+    const normalized = fold(q);
+    const local = options
+        .filter((s) => fold(s).includes(normalized))
         .slice(0, 8);
+    const found = [
+        ...new Map(
+            [...remote, ...local]
+                .filter((s) => !existing.some((x) => fold(x) === fold(s)))
+                .map((s) => [fold(s), s]),
+        ).values(),
+    ].slice(0, 40);
     function add(s: string) {
-        if (
-            !s.trim() ||
-            existing.some((x) => x.toLowerCase() === s.trim().toLowerCase())
-        )
-            return;
+        if (!s.trim() || existing.some((x) => fold(x) === fold(s))) return;
         onAdd(s.trim());
         setQ("");
         setOpen(false);
@@ -144,11 +195,33 @@ function SearchAdd({
                                 ))}
                                 {!found.length && (
                                     <p className="p-3 text-sm text-slate-400">
-                                        Tu peux ajouter ton propre terme avec le
-                                        bouton +.
+                                        {loading
+                                            ? "Chargement du catalogue alimentaire…"
+                                            : "Aucune suggestion. Tu peux ajouter ton propre terme avec le bouton +."}
                                     </p>
                                 )}
                             </div>
+                            <p className="lb-city-credit text-[10px] text-slate-400">
+                                {loading
+                                    ? "Recherche dans le catalogue…"
+                                    : catalog === "complete"
+                                      ? "Catalogue Open Food Facts en cache local"
+                                      : catalog === "partial"
+                                        ? "Catalogue partiel disponible"
+                                        : catalog === "fallback"
+                                          ? "Suggestions de secours · catalogue indisponible"
+                                          : "Suggestions alimentaires"}{" "}
+                                ·{" "}
+                                <a
+                                    href="https://world.openfoodfacts.org"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="underline"
+                                >
+                                    Open Food Facts
+                                </a>{" "}
+                                (ODbL)
+                            </p>
                         </section>
                     </div>,
                     document.body,
@@ -199,6 +272,11 @@ export default function FoodPreferences({
     onGenerate: () => void;
 }) {
     const set = (patch: Partial<Prefs>) => onChange({ ...value, ...patch });
+    useEffect(() => {
+        void fetch("/api/food-catalog?kind=ingredient&q=", {
+            cache: "no-store",
+        }).catch(() => {});
+    }, []);
     function update(i: number, patch: Partial<Exclusion>) {
         set({
             exclusions: value.exclusions.map((e, j) =>
@@ -323,6 +401,7 @@ export default function FoodPreferences({
                     </p>
                     <SearchAdd
                         label="Une envie de plat…"
+                        kind="dish"
                         options={wishSuggestions}
                         existing={value.wishes}
                         onAdd={(s) => set({ wishes: [...value.wishes, s] })}
@@ -369,7 +448,7 @@ export default function FoodPreferences({
                                     {
                                         name,
                                         mode: "total",
-                                        exceptions: "",
+                                        exceptions: [],
                                         maximum: 1,
                                     },
                                 ],
@@ -442,17 +521,50 @@ export default function FoodPreferences({
                                 </label>
                             )}
                             {e.mode !== "total" && (
-                                <input
-                                    className="input"
-                                    placeholder="Exceptions autorisées (ex. jambon de poulet)"
-                                    maxLength={200}
-                                    value={e.exceptions}
-                                    onChange={(x) =>
-                                        update(i, {
-                                            exceptions: x.target.value,
-                                        })
-                                    }
-                                />
+                                <div className="space-y-2">
+                                    <p className="font-medium text-sm text-slate-300">
+                                        Exceptions autorisées pour {e.name}
+                                    </p>
+                                    <SearchAdd
+                                        label={`Ajouter une exception pour ${e.name}`}
+                                        kind="exception"
+                                        family={e.name}
+                                        existing={e.exceptions}
+                                        onAdd={(s) =>
+                                            update(i, {
+                                                exceptions: [
+                                                    ...e.exceptions,
+                                                    s,
+                                                ],
+                                            })
+                                        }
+                                    />
+                                    <div className="flex flex-wrap gap-2">
+                                        {e.exceptions.map((s) => (
+                                            <div
+                                                key={s}
+                                                className="flex items-center gap-2 rounded-xl border border-teal-400/30 bg-teal-500/10 px-3 py-2 text-sm text-teal-200"
+                                            >
+                                                <span>{s}</span>
+                                                <button
+                                                    aria-label={`Retirer l’exception ${s}`}
+                                                    className="lb-icon !min-h-7 !p-1"
+                                                    onClick={() =>
+                                                        update(i, {
+                                                            exceptions:
+                                                                e.exceptions.filter(
+                                                                    (x) =>
+                                                                        x !== s,
+                                                                ),
+                                                        })
+                                                    }
+                                                >
+                                                    <X size={15} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
                             )}
                         </div>
                     ))}

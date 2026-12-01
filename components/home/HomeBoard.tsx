@@ -41,7 +41,7 @@ import useTouchScroll from "@/hooks/useTouchScroll";
 import FoodPreferencesPage, { GenerationSetup } from "./FoodPreferences";
 import {
     defaultFoodPreferences,
-    validPreferences,
+    normalizePreferences,
     type RecipeSlot,
 } from "@/lib/foodPreferences";
 
@@ -256,7 +256,8 @@ export default function HomeBoard() {
             const saved = JSON.parse(
                 localStorage.getItem("lifeboard_food_preferences") || "null",
             );
-            if (validPreferences(saved)) setFood(saved);
+            const migrated = normalizePreferences(saved);
+            if (migrated) setFood(migrated);
         } catch {}
         setNow(Date.now());
         setReady(true);
