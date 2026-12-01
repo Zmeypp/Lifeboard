@@ -1,7 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Wifi as WifiIcon, WifiOff, LoaderCircle } from "lucide-react";
 import { localSystem } from "@/lib/localSystemClient";
 type Wifi = { ssid: string; signal: number; secure: boolean; active: boolean };
+type Radio = { enabled: boolean; hardwareEnabled: boolean };
 type Profile = {
     name: string;
     uuid: string;
@@ -23,7 +25,74 @@ export default function NetworkControls({
     const [profile, setProfile] = useState<Profile | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
+    const [radio, setRadio] = useState<Radio | null>(null);
+    const [radioError, setRadioError] = useState("");
+    const [radioBusy, setRadioBusy] = useState(false);
+    const changingRadio = useRef(false);
+    const radioVersion = useRef(0);
+    useEffect(() => {
+        let alive = true;
+        async function refresh() {
+            if (changingRadio.current) return;
+            const version = radioVersion.current;
+            try {
+                const next = await localSystem<Radio>("/wifi/radio");
+                if (
+                    alive &&
+                    !changingRadio.current &&
+                    version === radioVersion.current
+                ) {
+                    setRadio(next);
+                    setRadioError("");
+                }
+            } catch (e) {
+                if (
+                    alive &&
+                    !changingRadio.current &&
+                    version === radioVersion.current
+                )
+                    setRadioError(e instanceof Error ? e.message : String(e));
+            }
+        }
+        void refresh();
+        const timer = setInterval(refresh, 5000);
+        return () => {
+            alive = false;
+            clearInterval(timer);
+        };
+    }, []);
+    async function toggleRadio() {
+        if (!radio || busy || changingRadio.current) return;
+        changingRadio.current = true;
+        radioVersion.current++;
+        setRadioBusy(true);
+        setRadioError("");
+        setMessage("");
+        try {
+            const next = await localSystem<Radio>("/wifi/radio", {
+                enabled: !radio.enabled,
+            });
+            setRadio(next);
+            setNetworks([]);
+            setProfiles([]);
+            setSelected(null);
+            setProfile(null);
+            setPassword("");
+            setMessage(
+                next.enabled
+                    ? "Wi-Fi activé. Reconnexion automatique au réseau enregistré si disponible."
+                    : "Wi-Fi désactivé. LifeBoard reste accessible sur localhost.",
+            );
+            onRefresh();
+        } catch (e) {
+            setRadioError(e instanceof Error ? e.message : String(e));
+        } finally {
+            changingRadio.current = false;
+            setRadioBusy(false);
+        }
+    }
     async function scan() {
+        if (changingRadio.current) return;
         setBusy(true);
         setMessage("");
         try {
@@ -44,7 +113,7 @@ export default function NetworkControls({
         }
     }
     async function connect() {
-        if (!selected) return;
+        if (!selected || changingRadio.current) return;
         setBusy(true);
         setMessage("Connexion en cours…");
         try {
@@ -66,6 +135,7 @@ export default function NetworkControls({
     async function save() {
         if (
             !profile ||
+            changingRadio.current ||
             !window.confirm(
                 "Appliquer les réglages ? La connexion peut être interrompue quelques instants.",
             )
@@ -90,9 +160,68 @@ export default function NetworkControls({
                 Wi-Fi, DHCP, IPv4 statique et DNS. Les paramètres sont appliqués
                 par NetworkManager.
             </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-950/30 p-3">
+                <div className="flex items-center gap-3">
+                    <span
+                        className={
+                            radio?.enabled ? "text-teal-300" : "text-slate-400"
+                        }
+                    >
+                        {radio?.enabled ? (
+                            <WifiIcon size={25} />
+                        ) : (
+                            <WifiOff size={25} />
+                        )}
+                    </span>
+                    <div>
+                        <h4 className="font-bold">Wi-Fi</h4>
+                        <p className="text-xs text-slate-400">
+                            {radioError
+                                ? "État à vérifier"
+                                : radio
+                                  ? radio.enabled
+                                      ? "Activé"
+                                      : "Désactivé"
+                                  : "Vérification…"}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    className={radio?.enabled ? "lb-secondary" : "lb-primary"}
+                    disabled={
+                        !radio ||
+                        busy ||
+                        radioBusy ||
+                        (!radio.enabled && !radio.hardwareEnabled)
+                    }
+                    onClick={() => void toggleRadio()}
+                >
+                    {radioBusy ? (
+                        <span className="flex items-center gap-2">
+                            <LoaderCircle className="animate-spin" size={17} />{" "}
+                            Patiente…
+                        </span>
+                    ) : radio?.enabled ? (
+                        "Arrêter le Wi-Fi"
+                    ) : (
+                        "Activer le Wi-Fi"
+                    )}
+                </button>
+                {radio && !radio.hardwareEnabled && (
+                    <p className="w-full text-xs text-amber-300">
+                        Le Wi-Fi est bloqué ou indisponible au niveau du
+                        matériel.
+                    </p>
+                )}
+                {radioError && (
+                    <p className="w-full text-sm text-rose-300" role="alert">
+                        {radioError}
+                    </p>
+                )}
+            </div>
             <button
                 className="lb-primary"
-                disabled={busy}
+                disabled={busy || radioBusy}
                 onClick={() => void scan()}
             >
                 {busy
@@ -108,7 +237,7 @@ export default function NetworkControls({
                 <button
                     key={n.ssid}
                     className="lb-secondary flex w-full justify-between gap-2 text-left"
-                    disabled={busy}
+                    disabled={busy || radioBusy}
                     onClick={() => {
                         setSelected(n);
                         setPassword("");
@@ -138,7 +267,7 @@ export default function NetworkControls({
                     )}
                     <button
                         className="lb-primary"
-                        disabled={busy}
+                        disabled={busy || radioBusy}
                         onClick={() => void connect()}
                     >
                         Se connecter
@@ -220,7 +349,7 @@ export default function NetworkControls({
                     </label>
                     <button
                         className="lb-primary"
-                        disabled={busy}
+                        disabled={busy || radioBusy}
                         onClick={() => void save()}
                     >
                         Appliquer les réglages

@@ -52,6 +52,28 @@ async function exists(path) {
         return false;
     }
 }
+
+async function wifiRadioStatus() {
+    const raw = await run(nmcli, ["-t", "-f", "WIFI-HW,WIFI", "radio"]);
+    const [hardware, radio] = raw.trim().split(":");
+    if (
+        !["enabled", "disabled"].includes(hardware) ||
+        !["enabled", "disabled"].includes(radio)
+    ) {
+        throw new Error("État du Wi-Fi indisponible.");
+    }
+    return {
+        enabled: radio === "enabled",
+        hardwareEnabled: hardware === "enabled",
+    };
+}
+
+async function setWifiRadio(body) {
+    if (typeof body?.enabled !== "boolean")
+        throw new Error("État Wi-Fi invalide.");
+    await run(nmcli, ["radio", "wifi", body.enabled ? "on" : "off"]);
+    return wifiRadioStatus();
+}
 function run(file, args, { input, timeout = 30000, onOutput } = {}) {
     return new Promise((resolve, reject) => {
         const child = spawn(file, args, {
@@ -488,6 +510,10 @@ const server = http.createServer(async (req, res) => {
                 send(200, { networks: await wifi() });
                 return;
             }
+            if (path === "/wifi/radio") {
+                send(200, await wifiRadioStatus());
+                return;
+            }
             if (path === "/profiles") {
                 send(200, { profiles: await profiles() });
                 return;
@@ -506,23 +532,30 @@ const server = http.createServer(async (req, res) => {
             req.headers["content-type"]?.startsWith("application/json")
         ) {
             const body = await jsonBody(req);
-            if (path === "/wifi/connect" || path === "/network/configure") {
+            if (
+                path === "/wifi/connect" ||
+                path === "/network/configure" ||
+                path === "/wifi/radio"
+            ) {
                 if (networkBusy || job.state === "running")
                     throw new Error(
                         "Une autre opération système est en cours.",
                     );
                 networkBusy = true;
                 let ownsLock = false;
+                let result = { ok: true };
                 try {
                     await acquireLock("network");
                     ownsLock = true;
-                    if (path === "/wifi/connect") await connect(body);
+                    if (path === "/wifi/radio")
+                        result = await setWifiRadio(body);
+                    else if (path === "/wifi/connect") await connect(body);
                     else await configure(body);
                 } finally {
                     if (ownsLock) await releaseLock();
                     networkBusy = false;
                 }
-                send(200, { ok: true });
+                send(200, result);
                 return;
             }
             if (path === "/os/refresh" || path === "/os/install") {
