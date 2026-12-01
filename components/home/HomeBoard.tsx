@@ -1,116 +1,1250 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Home, Utensils, ShoppingCart, ListChecks, Settings, Plus, Check, Trash2, Clock, ChefHat, PawPrint, Sparkles, ArrowRight, Refrigerator, X, RefreshCw } from "lucide-react";
+import {
+    Home,
+    Utensils,
+    ShoppingCart,
+    ListChecks,
+    Settings,
+    Plus,
+    Check,
+    Trash2,
+    Clock,
+    ChefHat,
+    PawPrint,
+    Sparkles,
+    ArrowRight,
+    CloudSun,
+    Droplets,
+    Wind,
+    X,
+    RefreshCw,
+} from "lucide-react";
 import TopBar from "@/components/layout/TopBar";
 import { initialSettings, type AppSettings } from "@/data/settings";
 import type { MealDay, MealPlan } from "@/types/mealPlan";
 import SystemSettings from "./SystemSettings";
 import QRCode from "react-qr-code";
+import WeatherPage from "@/components/weather/WeatherPage";
+import {
+    getWeatherIcon,
+    weatherLabel,
+} from "@/components/weather/weatherIcons";
+import useWeatherForecast from "@/hooks/useWeatherForecast";
+import useTouchScroll from "@/hooks/useTouchScroll";
 
-type Page = "home" | "meals" | "shopping" | "house" | "pantry" | "settings";
-type Task = { id: string; name: string; interval: number; lastDone?: number; category: string };
+type Page = "home" | "meals" | "shopping" | "house" | "weather" | "settings";
+type Task = {
+    id: string;
+    name: string;
+    interval: number;
+    lastDone?: number;
+    category: string;
+};
 type Item = { id: string; name: string; done: boolean };
-type PantryItem = { id: string; name: string; quantity: string; expiry: string };
-type HomeData = { tasks: Task[]; shopping: Item[]; pantry: PantryItem[]; cooked: string[]; bought: string[]; selected: string | null };
-type Generation = { isGenerating: boolean; mealPlan: number; mealPlanMax: number; images: number; imagesMax: number; status?: string; error?: string; waitReason?: string };
+type HomeData = {
+    tasks: Task[];
+    shopping: Item[];
+    cooked: string[];
+    bought: string[];
+    selected: string | null;
+};
+type Generation = {
+    isGenerating: boolean;
+    mealPlan: number;
+    mealPlanMax: number;
+    images: number;
+    imagesMax: number;
+    status?: string;
+    error?: string;
+    waitReason?: string;
+};
 
-const pages = [{id:"home",label:"Accueil",icon:Home},{id:"meals",label:"Cuisine",icon:Utensils},{id:"shopping",label:"Courses",icon:ShoppingCart},{id:"house",label:"Maison",icon:ListChecks},{id:"pantry",label:"Stocks",icon:Refrigerator},{id:"settings",label:"Paramètres",icon:Settings}] as const;
-const initial: HomeData = { tasks: [
-    {id:"litter",name:"Nettoyer la litière",interval:1,category:"Chats"},
-    {id:"water",name:"Renouveler l’eau des chats",interval:1,category:"Chats"},
-    {id:"vacuum",name:"Passer l’aspirateur",interval:3,category:"Appartement"},
-    {id:"laundry",name:"Faire une lessive",interval:7,category:"Appartement"},
-    {id:"bath",name:"Nettoyer la salle de bain",interval:7,category:"Appartement"},
-    {id:"sheets",name:"Changer les draps",interval:14,category:"Appartement"},
-], shopping:[], pantry:[], cooked:[], bought:[], selected:null };
+const pages = [
+    { id: "home", label: "Accueil", icon: Home },
+    { id: "meals", label: "Cuisine", icon: Utensils },
+    { id: "shopping", label: "Courses", icon: ShoppingCart },
+    { id: "house", label: "Maison", icon: ListChecks },
+    { id: "weather", label: "Météo", icon: CloudSun },
+    { id: "settings", label: "Paramètres", icon: Settings },
+] as const;
+const initial: HomeData = {
+    tasks: [
+        {
+            id: "litter",
+            name: "Nettoyer la litière",
+            interval: 1,
+            category: "Chats",
+        },
+        {
+            id: "water",
+            name: "Renouveler l’eau des chats",
+            interval: 1,
+            category: "Chats",
+        },
+        {
+            id: "vacuum",
+            name: "Passer l’aspirateur",
+            interval: 3,
+            category: "Appartement",
+        },
+        {
+            id: "laundry",
+            name: "Faire une lessive",
+            interval: 7,
+            category: "Appartement",
+        },
+        {
+            id: "bath",
+            name: "Nettoyer la salle de bain",
+            interval: 7,
+            category: "Appartement",
+        },
+        {
+            id: "sheets",
+            name: "Changer les draps",
+            interval: 14,
+            category: "Appartement",
+        },
+    ],
+    shopping: [],
+    cooked: [],
+    bought: [],
+    selected: null,
+};
 const key = "lifeboard_home_v1";
-const categoryNames: Record<string,string> = {vegetables:"Fruits et légumes",meat:"Viandes",dairy:"Produits frais",grocery:"Épicerie",frozen:"Surgelés",seasoning:"Assaisonnements"};
-const uid = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-const mealId = (plan: MealPlan, meal: MealDay) => `${plan.generated_at}:${meal.date}:${meal.meal.title}`;
-const due = (task: Task, now: number) => !task.lastDone || (task.interval > 0 && now - task.lastDone >= task.interval * 86400000);
-const dateLabel = (date: number) => new Date(date).toLocaleDateString("fr-FR", {day:"numeric",month:"short"});
+const categoryNames: Record<string, string> = {
+    vegetables: "Fruits et légumes",
+    meat: "Viandes",
+    dairy: "Produits frais",
+    grocery: "Épicerie",
+    frozen: "Surgelés",
+    seasoning: "Assaisonnements",
+};
+const uid = () =>
+    typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`;
+const mealId = (plan: MealPlan, meal: MealDay) =>
+    `${plan.generated_at}:${meal.date}:${meal.meal.title}`;
+const due = (task: Task, now: number) =>
+    !task.lastDone ||
+    (task.interval > 0 && now - task.lastDone >= task.interval * 86400000);
+const dateLabel = (date: number) =>
+    new Date(date).toLocaleDateString("fr-FR", {
+        day: "numeric",
+        month: "short",
+    });
 function mealImage(plan: MealPlan, day: MealDay) {
-    const slug = day.meal.title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s+/g,"_").slice(0,80);
+    const slug = day.meal.title
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+        .replace(/\s+/g, "_")
+        .slice(0, 80);
     return `/api/meal-images/${encodeURIComponent(`${day.date}_${slug}.jpg`)}?v=${encodeURIComponent(plan.generated_at)}`;
 }
-function Panel({title, subtitle, children, action}: {title:string;subtitle?:string;children:ReactNode;action?:ReactNode}) {
-    return <section className="lb-panel"><div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-xl font-bold">{title}</h2>{subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}</div>{action}</div>{children}</section>;
+function Panel({
+    title,
+    subtitle,
+    children,
+    action,
+}: {
+    title: string;
+    subtitle?: string;
+    children: ReactNode;
+    action?: ReactNode;
+}) {
+    return (
+        <section className="lb-panel">
+            <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                    <h2 className="text-xl font-bold">{title}</h2>
+                    {subtitle && (
+                        <p className="mt-1 text-sm text-slate-400">
+                            {subtitle}
+                        </p>
+                    )}
+                </div>
+                {action}
+            </div>
+            {children}
+        </section>
+    );
 }
-function FoodImage({plan,meal}: {plan:MealPlan;meal:MealDay}) {
-    return <div className="relative h-36 overflow-hidden rounded-xl bg-gradient-to-br from-teal-900/50 to-orange-900/30"><div className="absolute inset-0 grid place-items-center text-orange-200/50"><ChefHat size={42}/></div>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={mealImage(plan,meal)} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e => {e.currentTarget.style.display="none";}}/></div>;
+function FoodImage({ plan, meal }: { plan: MealPlan; meal: MealDay }) {
+    return (
+        <div className="relative h-36 overflow-hidden rounded-xl bg-gradient-to-br from-teal-900/50 to-orange-900/30">
+            <div className="absolute inset-0 grid place-items-center text-orange-200/50">
+                <ChefHat size={42} />
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+                src={mealImage(plan, meal)}
+                alt=""
+                draggable={false}
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                }}
+            />
+        </div>
+    );
 }
 
 export default function HomeBoard() {
-    const [page,setPage] = useState<Page>("home");
-    const [settings,setSettings] = useState(initialSettings);
-    const [data,setData] = useState(initial);
-    const [ready,setReady] = useState(false);
-    const [plan,setPlan] = useState<MealPlan|null>(null);
-    const [generation,setGeneration] = useState<Generation|null>(null);
-    const [requesting,setRequesting] = useState(false);
-    const [generationError,setGenerationError] = useState("");
-    const [detail,setDetail] = useState<MealDay|null>(null);
-    const [showCooked,setShowCooked] = useState(false);
-    const [showQr,setShowQr] = useState(false);
-    const [now,setNow] = useState(0);
-    const [taskName,setTaskName] = useState("");
-    const [taskInterval,setTaskInterval] = useState(7);
-    const [itemName,setItemName] = useState("");
-    const [stockName,setStockName] = useState("");
-    const [stockQuantity,setStockQuantity] = useState("");
-    const [stockExpiry,setStockExpiry] = useState("");
+    const [page, setPage] = useState<Page>("home");
+    const [settings, setSettings] = useState(initialSettings);
+    const [data, setData] = useState(initial);
+    const [ready, setReady] = useState(false);
+    const [plan, setPlan] = useState<MealPlan | null>(null);
+    const [generation, setGeneration] = useState<Generation | null>(null);
+    const [requesting, setRequesting] = useState(false);
+    const [generationError, setGenerationError] = useState("");
+    const [detail, setDetail] = useState<MealDay | null>(null);
+    const [showCooked, setShowCooked] = useState(false);
+    const [showQr, setShowQr] = useState(false);
+    const [now, setNow] = useState(0);
+    const [taskName, setTaskName] = useState("");
+    const [taskInterval, setTaskInterval] = useState(7);
+    const [itemName, setItemName] = useState("");
+    const {
+        weather,
+        error: weatherError,
+        retry: retryWeather,
+    } = useWeatherForecast(settings.weatherLatitude, settings.weatherLongitude);
+    const contentScroll = useTouchScroll();
+    const recipeScroll = useTouchScroll();
+    const sidebarScroll = useTouchScroll();
+    const qrScroll = useTouchScroll();
 
     useEffect(() => {
-        try { const saved = localStorage.getItem(key); if(saved) setData({...initial,...JSON.parse(saved)}); } catch { /* retain defaults */ }
-        try { const saved = localStorage.getItem("lifeboard_settings"); if(saved) setSettings({...initialSettings,...JSON.parse(saved)}); } catch { /* retain defaults */ }
-        setNow(Date.now()); setReady(true);
-        const timer = setInterval(() => setNow(Date.now()),60000);
+        try {
+            const saved = localStorage.getItem(key);
+            if (saved) setData({ ...initial, ...JSON.parse(saved) });
+        } catch {
+            /* retain defaults */
+        }
+        try {
+            const saved = localStorage.getItem("lifeboard_settings");
+            if (saved)
+                setSettings({ ...initialSettings, ...JSON.parse(saved) });
+        } catch {
+            /* retain defaults */
+        }
+        setNow(Date.now());
+        setReady(true);
+        const timer = setInterval(() => setNow(Date.now()), 60000);
         return () => clearInterval(timer);
     }, []);
-    useEffect(() => { if(ready) localStorage.setItem(key,JSON.stringify(data)); },[data,ready]);
-    useEffect(() => { if(ready) localStorage.setItem("lifeboard_settings",JSON.stringify(settings)); },[settings,ready]);
+    useEffect(() => {
+        if (ready) localStorage.setItem(key, JSON.stringify(data));
+    }, [data, ready]);
+    useEffect(() => {
+        if (ready)
+            localStorage.setItem(
+                "lifeboard_settings",
+                JSON.stringify(settings),
+            );
+    }, [settings, ready]);
     useEffect(() => {
         let cancelled = false;
         let lastStatus = "";
         async function reload() {
-            try { const response = await fetch("/api/meals/plan",{cache:"no-store"}); if(response.ok) {const result=await response.json(); if(!cancelled && Array.isArray(result.days)) setPlan(result); } } catch { /* keep old recipes */ }
+            try {
+                const response = await fetch("/api/meals/plan", {
+                    cache: "no-store",
+                });
+                if (response.ok) {
+                    const result = await response.json();
+                    if (!cancelled && Array.isArray(result.days))
+                        setPlan(result);
+                }
+            } catch {
+                /* keep old recipes */
+            }
         }
         async function poll() {
-            try { const response=await fetch("/api/meals/status",{cache:"no-store"}); if(!response.ok) return; const result:Generation=await response.json(); if(cancelled)return; setGeneration(result); const fingerprint=JSON.stringify(result); if(fingerprint!==lastStatus && !result.isGenerating) await reload(); lastStatus=fingerprint; } catch { /* retry */ }
+            try {
+                const response = await fetch("/api/meals/status", {
+                    cache: "no-store",
+                });
+                if (!response.ok) return;
+                const result: Generation = await response.json();
+                if (cancelled) return;
+                setGeneration(result);
+                const fingerprint = JSON.stringify(result);
+                if (fingerprint !== lastStatus && !result.isGenerating)
+                    await reload();
+                lastStatus = fingerprint;
+            } catch {
+                /* retry */
+            }
         }
-        void reload(); void poll(); const timer=setInterval(poll,1500);
-        return () => {cancelled=true;clearInterval(timer);};
-    },[]);
+        void reload();
+        void poll();
+        const timer = setInterval(poll, 1500);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+        };
+    }, []);
 
-    const pendingTasks = data.tasks.filter(t => due(t,now));
-    const available = plan?.days.filter(m => !data.cooked.includes(mealId(plan,m))) ?? [];
-    const selected = plan?.days.find(m => mealId(plan,m)===data.selected && !data.cooked.includes(data.selected));
-    const generatedItems = plan ? Object.entries(plan.shopping_list).flatMap(([category,items]) => items.map((item,index) => ({...item,id:`${plan.generated_at}:${category}:${index}`,category}))) : [];
-    const remaining = generatedItems.filter(i=>!data.bought.includes(i.id)).length + data.shopping.filter(i=>!i.done).length;
-    const expiring = data.pantry.filter(i=>i.expiry && new Date(`${i.expiry}T23:59:59`).getTime() <= now+3*86400000);
-    const toggleTask = (id:string) => setData(d=>({...d,tasks:d.tasks.map(t=>t.id===id?{...t,lastDone:due(t,Date.now())?Date.now():undefined}:t)}));
-    const toggleBought = (id:string) => setData(d=>({...d,bought:d.bought.includes(id)?d.bought.filter(x=>x!==id):[...d.bought,id]}));
-    function choose(meal:MealDay) {if(plan){setData(d=>({...d,selected:mealId(plan,meal)}));setDetail(meal);}}
-    function markCooked(meal:MealDay) {if(!plan)return; const id=mealId(plan,meal);setData(d=>({...d,cooked:d.cooked.includes(id)?d.cooked.filter(x=>x!==id):[...d.cooked,id],selected:d.selected===id?null:d.selected}));setDetail(null);}
-    async function generate() {if(requesting||generation?.isGenerating)return;if(available.length && !window.confirm("Remplacer la sélection actuelle et sa liste de courses ? Les courses ajoutées à la main seront conservées."))return;setRequesting(true);setGenerationError("");try{const res=await fetch("/api/meals/generate",{method:"POST"});const result=await res.json();if(!res.ok)throw new Error(result.message||"Génération impossible");setGeneration({isGenerating:true,mealPlan:0,mealPlanMax:1,images:0,imagesMax:7,status:"running"});}catch(e){setGenerationError(String(e));}finally{setRequesting(false);}}
-    function addTask(e:FormEvent){e.preventDefault();if(!taskName.trim())return;setData(d=>({...d,tasks:[...d.tasks,{id:uid(),name:taskName.trim(),interval:taskInterval,category:"Appartement"}]}));setTaskName("");}
-    function addItem(e:FormEvent){e.preventDefault();if(!itemName.trim())return;setData(d=>({...d,shopping:[...d.shopping,{id:uid(),name:itemName.trim(),done:false}]}));setItemName("");}
-    function addStock(e:FormEvent){e.preventDefault();if(!stockName.trim())return;setData(d=>({...d,pantry:[...d.pantry,{id:uid(),name:stockName.trim(),quantity:stockQuantity.trim(),expiry:stockExpiry}]}));setStockName("");setStockQuantity("");setStockExpiry("");}
-    function taskRow(t:Task){const isDue=due(t,now);return <div key={t.id} className="lb-row"><button aria-label={`${isDue?"Terminer":"Réactiver"} ${t.name}`} className={`lb-check ${!isDue?"lb-checked":""}`} onClick={()=>toggleTask(t.id)}>{!isDue&&<Check size={18}/>}</button><div className="min-w-0 flex-1"><p className={isDue?"font-medium":"text-slate-400"}>{t.name}</p><p className="text-xs text-slate-400">{t.interval?`Tous les ${t.interval} j`:"Ponctuelle"}{t.lastDone?` · Fait le ${dateLabel(t.lastDone)}`:" · À faire"}</p></div>{page==="house"&&<button className="lb-icon" aria-label={`Supprimer ${t.name}`} onClick={()=>setData(d=>({...d,tasks:d.tasks.filter(x=>x.id!==t.id)}))}><Trash2 size={18}/></button>}</div>;}
-    function mealCard(m:MealDay){if(!plan)return null;const isCooked=data.cooked.includes(mealId(plan,m));return <button key={mealId(plan,m)} className={`lb-meal text-left ${isCooked?"opacity-60":""}`} onClick={()=>setDetail(m)}><FoodImage plan={plan} meal={m}/><div className="p-3"><div className="mb-2 flex items-center justify-between gap-2 text-xs text-teal-300"><span><Clock size={13} className="inline"/> {m.meal.total_time} min</span><span>{isCooked?"Cuisiné":`${m.meal.portions} portions`}</span></div><h3 className="font-bold leading-tight">{m.meal.title}</h3></div></button>;}
-    const shoppingText = [...generatedItems.filter(i=>!data.bought.includes(i.id)).map(i=>`${i.quantity} ${i.unit} ${i.name}`),...data.shopping.filter(i=>!i.done).map(i=>i.name)].join("\n");
-    const changePage = (next:Page) => {setPage(next);setDetail(null);setShowQr(false);};
+    const pendingTasks = data.tasks.filter((t) => due(t, now));
+    const available =
+        plan?.days.filter((m) => !data.cooked.includes(mealId(plan, m))) ?? [];
+    const selected = plan?.days.find(
+        (m) =>
+            mealId(plan, m) === data.selected &&
+            !data.cooked.includes(data.selected),
+    );
+    const generatedItems = plan
+        ? Object.entries(plan.shopping_list).flatMap(([category, items]) =>
+              items.map((item, index) => ({
+                  ...item,
+                  id: `${plan.generated_at}:${category}:${index}`,
+                  category,
+              })),
+          )
+        : [];
+    const remaining =
+        generatedItems.filter((i) => !data.bought.includes(i.id)).length +
+        data.shopping.filter((i) => !i.done).length;
+    const toggleTask = (id: string) =>
+        setData((d) => ({
+            ...d,
+            tasks: d.tasks.map((t) =>
+                t.id === id
+                    ? {
+                          ...t,
+                          lastDone: due(t, Date.now()) ? Date.now() : undefined,
+                      }
+                    : t,
+            ),
+        }));
+    const toggleBought = (id: string) =>
+        setData((d) => ({
+            ...d,
+            bought: d.bought.includes(id)
+                ? d.bought.filter((x) => x !== id)
+                : [...d.bought, id],
+        }));
+    function choose(meal: MealDay) {
+        if (plan) {
+            setData((d) => ({ ...d, selected: mealId(plan, meal) }));
+            setDetail(meal);
+        }
+    }
+    function markCooked(meal: MealDay) {
+        if (!plan) return;
+        const id = mealId(plan, meal);
+        setData((d) => ({
+            ...d,
+            cooked: d.cooked.includes(id)
+                ? d.cooked.filter((x) => x !== id)
+                : [...d.cooked, id],
+            selected: d.selected === id ? null : d.selected,
+        }));
+        setDetail(null);
+    }
+    async function generate() {
+        if (requesting || generation?.isGenerating) return;
+        if (
+            available.length &&
+            !window.confirm(
+                "Remplacer la sélection actuelle et sa liste de courses ? Les courses ajoutées à la main seront conservées.",
+            )
+        )
+            return;
+        setRequesting(true);
+        setGenerationError("");
+        try {
+            const res = await fetch("/api/meals/generate", { method: "POST" });
+            const result = await res.json();
+            if (!res.ok)
+                throw new Error(result.message || "Génération impossible");
+            setGeneration({
+                isGenerating: true,
+                mealPlan: 0,
+                mealPlanMax: 1,
+                images: 0,
+                imagesMax: 7,
+                status: "running",
+            });
+        } catch (e) {
+            setGenerationError(String(e));
+        } finally {
+            setRequesting(false);
+        }
+    }
+    function addTask(e: FormEvent) {
+        e.preventDefault();
+        if (!taskName.trim()) return;
+        setData((d) => ({
+            ...d,
+            tasks: [
+                ...d.tasks,
+                {
+                    id: uid(),
+                    name: taskName.trim(),
+                    interval: taskInterval,
+                    category: "Appartement",
+                },
+            ],
+        }));
+        setTaskName("");
+    }
+    function addItem(e: FormEvent) {
+        e.preventDefault();
+        if (!itemName.trim()) return;
+        setData((d) => ({
+            ...d,
+            shopping: [
+                ...d.shopping,
+                { id: uid(), name: itemName.trim(), done: false },
+            ],
+        }));
+        setItemName("");
+    }
+    function taskRow(t: Task) {
+        const isDue = due(t, now);
+        return (
+            <div key={t.id} className="lb-row">
+                <button
+                    aria-label={`${isDue ? "Terminer" : "Réactiver"} ${t.name}`}
+                    className={`lb-check ${!isDue ? "lb-checked" : ""}`}
+                    onClick={() => toggleTask(t.id)}
+                >
+                    {!isDue && <Check size={18} />}
+                </button>
+                <div className="min-w-0 flex-1">
+                    <p className={isDue ? "font-medium" : "text-slate-400"}>
+                        {t.name}
+                    </p>
+                    <p className="text-xs text-slate-400">
+                        {t.interval ? `Tous les ${t.interval} j` : "Ponctuelle"}
+                        {t.lastDone
+                            ? ` · Fait le ${dateLabel(t.lastDone)}`
+                            : " · À faire"}
+                    </p>
+                </div>
+                {page === "house" && (
+                    <button
+                        className="lb-icon"
+                        aria-label={`Supprimer ${t.name}`}
+                        onClick={() =>
+                            setData((d) => ({
+                                ...d,
+                                tasks: d.tasks.filter((x) => x.id !== t.id),
+                            }))
+                        }
+                    >
+                        <Trash2 size={18} />
+                    </button>
+                )}
+            </div>
+        );
+    }
+    function mealCard(m: MealDay) {
+        if (!plan) return null;
+        const isCooked = data.cooked.includes(mealId(plan, m));
+        return (
+            <button
+                key={mealId(plan, m)}
+                className={`lb-meal text-left ${isCooked ? "opacity-60" : ""}`}
+                onClick={() => setDetail(m)}
+            >
+                <FoodImage plan={plan} meal={m} />
+                <div className="p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2 text-xs text-teal-300">
+                        <span>
+                            <Clock size={13} className="inline" />{" "}
+                            {m.meal.total_time} min
+                        </span>
+                        <span>
+                            {isCooked
+                                ? "Cuisiné"
+                                : `${m.meal.portions} portions`}
+                        </span>
+                    </div>
+                    <h3 className="font-bold leading-tight">{m.meal.title}</h3>
+                </div>
+            </button>
+        );
+    }
+    const shoppingText = [
+        ...generatedItems
+            .filter((i) => !data.bought.includes(i.id))
+            .map((i) => `${i.quantity} ${i.unit} ${i.name}`),
+        ...data.shopping.filter((i) => !i.done).map((i) => i.name),
+    ].join("\n");
+    const changePage = (next: Page) => {
+        setPage(next);
+        setDetail(null);
+        setShowQr(false);
+    };
 
-    return <main className="lb-shell"><aside className="lb-sidebar"><div className="mb-5 text-center"><div className="mx-auto grid h-11 w-11 place-items-center rounded-2xl bg-teal-400 text-lg font-black text-[#052522]">LB</div><p className="mt-2 text-xs font-bold tracking-widest text-slate-400">LIFEBOARD</p></div><nav className="flex flex-1 flex-col gap-2">{pages.map(p=><button key={p.id} onClick={()=>changePage(p.id)} className={`lb-nav ${page===p.id?"active":""}`} aria-current={page===p.id?"page":undefined}><p.icon size={22}/><span>{p.label}</span></button>)}</nav><div className="text-center text-[10px] tracking-wide text-slate-500">MAISON · CUISINE</div></aside>
-        <section className="lb-main"><TopBar firstName={settings.firstName} city={settings.weatherCity} latitude={settings.weatherLatitude} longitude={settings.weatherLongitude}/><div className="lb-content" key={page}>
-            {page==="home"&&<><div className="mb-5"><p className="text-xs font-bold tracking-[.2em] text-teal-300 uppercase">Ton espace personnel</p><h1 className="mt-1 text-3xl font-bold">À la maison</h1><p className="mt-1 text-slate-400">Tout ce qui compte pour ton quotidien, à ton rythme.</p></div><div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">{[{label:"Recettes disponibles",value:available.length,icon:Utensils,p:"meals"},{label:"Courses à acheter",value:remaining,icon:ShoppingCart,p:"shopping"},{label:"Tâches à faire",value:pendingTasks.length,icon:ListChecks,p:"house"},{label:"Stocks à surveiller",value:expiring.length,icon:Refrigerator,p:"pantry"}].map(s=><button key={s.p} onClick={()=>changePage(s.p as Page)} className="lb-stat"><s.icon size={22} className="text-teal-300"/><div className="text-3xl font-bold">{s.value}</div><div className="text-xs text-slate-400">{s.label}</div></button>)}</div><div className="grid gap-5 xl:grid-cols-2"><Panel title="Qu’est-ce qu’on mange ?" subtitle="Aucun planning imposé" action={<button className="lb-link" onClick={()=>changePage("meals")}>Tout voir <ArrowRight size={16}/></button>}>{selected&&plan?<div className="space-y-3"><FoodImage plan={plan} meal={selected}/><h3 className="text-xl font-bold">{selected.meal.title}</h3><button className="lb-primary w-full" onClick={()=>setDetail(selected)}>Ouvrir ma recette</button></div>:available.length?<div className="grid grid-cols-2 gap-3">{available.slice(0,2).map(mealCard)}</div>:<div className="lb-empty"><ChefHat size={36}/><p>Prépare ta prochaine sélection de recettes.</p><button className="lb-primary" onClick={()=>changePage("meals")}>Trouver des idées</button></div>}</Panel><Panel title="À faire chez toi" subtitle="Les tâches reviennent automatiquement" action={<button className="lb-link" onClick={()=>changePage("house")}>Gérer <ArrowRight size={16}/></button>}>{pendingTasks.length?pendingTasks.slice(0,4).map(taskRow):<div className="lb-empty"><Sparkles size={32}/>Tout est à jour !</div>}</Panel><Panel title="Mes chats" subtitle="Leurs petites habitudes"><div className="flex items-center gap-3 text-teal-300"><PawPrint size={26}/><span className="font-medium">Routine quotidienne</span></div>{data.tasks.filter(t=>t.category==="Chats").map(taskRow)}</Panel><Panel title="À ne pas oublier" subtitle="Courses et produits à consommer"><p className="mb-3 text-slate-300">{remaining} article(s) à acheter · {expiring.length} produit(s) à surveiller</p>{expiring.slice(0,3).map(i=><div key={i.id} className="lb-row text-amber-200">{i.name} · {i.expiry}</div>)}<button className="lb-secondary w-full" onClick={()=>changePage("shopping")}>Ouvrir ma liste de courses</button></Panel></div></>}
-            {page==="meals"&&<><div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-3xl font-bold">Ma cuisine</h1><p className="text-slate-400">Choisis ce qui te fait envie, quand tu veux.</p></div><button className="lb-primary flex items-center gap-2" disabled={requesting||generation?.isGenerating} onClick={()=>void generate()}><RefreshCw size={18}/> Nouvelle sélection</button></div>{(generation?.isGenerating||requesting)&&<div className="lb-panel mb-4"><p className="font-bold">Création des recettes et des images…</p><p className="text-slate-400">Recettes : {generation?.mealPlan??0}/1 · Images : {generation?.images??0}/{generation?.imagesMax??7}</p><progress className="mt-3 w-full accent-teal-400" max={8} value={(generation?.mealPlan??0)+(generation?.images??0)}/>{generation?.waitReason&&<p>{generation.waitReason}</p>}</div>}{(generationError||generation?.error)&&<p className="lb-panel mb-4 text-rose-300" role="alert">{generationError||generation?.error}</p>}<div className="mb-4 flex flex-wrap items-center gap-3"><span className="text-teal-300 font-bold">{available.length} recette(s) disponible(s)</span><button className="lb-secondary" onClick={()=>setShowCooked(v=>!v)}>{showCooked?"Masquer les plats cuisinés":"Voir aussi les plats cuisinés"}</button>{available.length>0&&<button className="lb-secondary" onClick={()=>choose(available[Math.floor(Math.random()*available.length)])}>Surprends-moi !</button>}</div><div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-4">{(showCooked?plan?.days??[]:available).map(mealCard)}</div>{!available.length&&!showCooked&&<div className="lb-empty lb-panel"><ChefHat size={36}/>Aucune recette disponible. Lance une nouvelle sélection pour commencer.</div>}</>}
-            {page==="shopping"&&<><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-3xl font-bold">Mes courses</h1><p className="text-slate-400">{remaining} article(s) restant(s) à acheter.</p></div><button className="lb-secondary" disabled={!shoppingText} onClick={()=>setShowQr(true)}>Liste sur téléphone · QR</button></div><form className="mb-5 flex gap-2" onSubmit={addItem}><input className="input" placeholder="Ex. croquettes, papier toilette…" value={itemName} onChange={e=>setItemName(e.target.value)}/><button className="lb-primary" aria-label="Ajouter aux courses"><Plus/></button></form><div className="grid gap-4 lg:grid-cols-2"><Panel title="Mes ajouts" subtitle="Maison, chats et envies"><>{data.shopping.length?data.shopping.map(i=><div className="lb-row" key={i.id}><button aria-label={`Cocher ${i.name}`} className={`lb-check ${i.done?"lb-checked":""}`} onClick={()=>setData(d=>({...d,shopping:d.shopping.map(x=>x.id===i.id?{...x,done:!x.done}:x)}))}>{i.done&&<Check size={18}/>}</button><span className={`flex-1 ${i.done?"line-through text-slate-500":""}`}>{i.name}</span><button className="lb-icon" aria-label={`Supprimer ${i.name}`} onClick={()=>setData(d=>({...d,shopping:d.shopping.filter(x=>x.id!==i.id)}))}><Trash2 size={18}/></button></div>):<p className="text-slate-400">Ajoute ce dont tu as besoin.</p>}</></Panel>{Object.keys(plan?.shopping_list??{}).map(category=><Panel key={category} title={categoryNames[category]??category} subtitle="Sélection de recettes">{generatedItems.filter(i=>i.category===category).map(i=><div key={i.id} className="lb-row"><button aria-label={`Cocher ${i.name}`} className={`lb-check ${data.bought.includes(i.id)?"lb-checked":""}`} onClick={()=>toggleBought(i.id)}>{data.bought.includes(i.id)&&<Check size={18}/>}</button><span className={`flex-1 ${data.bought.includes(i.id)?"line-through text-slate-500":""}`}>{i.quantity} {i.unit} · {i.name}</span></div>)}</Panel>)}</div>{showQr&&<div className="lb-overlay"><div className="lb-panel max-w-lg text-center"><button className="lb-icon ml-auto" aria-label="Fermer" onClick={()=>setShowQr(false)}><X/></button><h2 className="mb-4 text-xl font-bold">Scanner ma liste</h2>{shoppingText.length<1800?<div className="mx-auto w-fit rounded-xl bg-white p-4"><QRCode value={shoppingText} size={240}/></div>:<p>La liste est trop longue pour un QR code unique.</p>}<textarea aria-label="Liste des courses" readOnly className="input mt-4 h-32" value={shoppingText}/></div></div>}</>}
-            {page==="house"&&<><h1 className="text-3xl font-bold">Ma maison</h1><p className="mb-5 text-slate-400">Un suivi simple de ton appartement et de tes chats.</p><form className="lb-panel mb-5 flex flex-wrap gap-3" onSubmit={addTask}><input className="input flex-1 min-w-48" placeholder="Nouvelle tâche…" value={taskName} onChange={e=>setTaskName(e.target.value)}/><select className="lb-select" value={taskInterval} onChange={e=>setTaskInterval(Number(e.target.value))}>{[0,1,2,3,7,14,30,90].map(n=><option key={n} value={n}>{n?`Tous les ${n} jours`:"Une seule fois"}</option>)}</select><button className="lb-primary flex items-center gap-2"><Plus size={18}/> Ajouter</button></form><div className="grid gap-4 lg:grid-cols-2"><Panel title="À faire" subtitle={`${pendingTasks.length} tâche(s) en attente`}>{pendingTasks.length?pendingTasks.map(taskRow):<p className="text-teal-300">Tout est fait !</p>}</Panel><Panel title="Terminé" subtitle="L’historique de tes dernières actions">{data.tasks.filter(t=>!due(t,now)).map(taskRow)}</Panel></div></>}
-            {page==="pantry"&&<><h1 className="text-3xl font-bold">Mes stocks</h1><p className="mb-5 text-slate-400">Garde un œil sur ce que tu as déjà chez toi.</p><form className="lb-panel mb-5 grid gap-3 lg:grid-cols-4" onSubmit={addStock}><input className="input" placeholder="Produit" value={stockName} onChange={e=>setStockName(e.target.value)}/><input className="input" placeholder="Quantité (facultatif)" value={stockQuantity} onChange={e=>setStockQuantity(e.target.value)}/><label className="text-xs text-slate-400">À consommer avant (facultatif)<input className="input" type="date" value={stockExpiry} onChange={e=>setStockExpiry(e.target.value)}/></label><button className="lb-primary self-end">Ajouter</button></form><Panel title="Inventaire" subtitle={`${data.pantry.length} produit(s) · ${expiring.length} date(s) à surveiller`}>{data.pantry.length?data.pantry.map(i=><div key={i.id} className="lb-row"><Refrigerator className="text-teal-300" size={20}/><div className="flex-1"><p className="font-bold">{i.name} <span className="font-normal text-slate-400">{i.quantity}</span></p>{i.expiry&&<p className={`text-xs ${expiring.includes(i)?"text-amber-300":"text-slate-400"}`}>Date : {i.expiry}</p>}</div><button className="lb-icon" aria-label={`Retirer ${i.name}`} onClick={()=>setData(d=>({...d,pantry:d.pantry.filter(x=>x.id!==i.id)}))}><Trash2 size={20}/></button></div>):<p className="text-slate-400">Ton inventaire est vide.</p>}</Panel></>}
-            {page==="settings"&&<><h1 className="mb-5 text-3xl font-bold">Paramètres</h1><SystemSettings settings={settings} onChange={(v:AppSettings)=>setSettings(v)}/></>}
-        </div></section>
-        {detail&&plan&&<div className="lb-overlay"><section className="lb-panel flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden"><div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="text-2xl font-bold">{detail.meal.title}</h2><p className="text-slate-400">{detail.meal.total_time} min · {detail.meal.portions} portions</p></div><button className="lb-icon" aria-label="Fermer" onClick={()=>setDetail(null)}><X/></button></div><div className="grid min-h-0 flex-1 gap-5 overflow-y-auto lg:grid-cols-2"><div><FoodImage plan={plan} meal={detail}/><p className="my-4 text-slate-300">{detail.meal.description}</p><h3 className="mb-2 font-bold text-teal-300">Ingrédients</h3>{detail.ingredients.map((i,n)=><div className="lb-row" key={n}>{i.quantity} {i.unit} {i.name}{i.from_pantry&&<span className="ml-auto text-xs text-slate-400">Placard</span>}</div>)}</div><div><h3 className="mb-3 font-bold text-teal-300">Préparation</h3>{detail.recipe.map(s=><div className="mb-3 rounded-xl bg-white/5 p-3" key={s.step}><p className="mb-1 text-sm font-bold text-teal-300">Étape {s.step}</p>{s.text}</div>)}</div></div><div className="mt-4 flex flex-wrap gap-3"><button className="lb-secondary flex-1" onClick={()=>{setData(d=>({...d,selected:mealId(plan,detail)}));setDetail(null);}} disabled={data.cooked.includes(mealId(plan,detail))}>Garder pour mon prochain repas</button><button className="lb-primary flex-1" onClick={()=>markCooked(detail)}>{data.cooked.includes(mealId(plan,detail))?"Remettre dans mes choix":"Marquer comme cuisiné"}</button></div></section></div>}
-    </main>;
+    return (
+        <main className="lb-shell">
+            <aside
+                className="lb-sidebar lb-scroll"
+                data-lb-scroll
+                {...sidebarScroll}
+            >
+                <div className="mb-5 text-center">
+                    <div className="lb-brand mx-auto grid h-12 w-12 place-items-center rounded-2xl text-lg font-black">
+                        LB
+                    </div>
+                    <p className="mt-2 text-xs font-bold tracking-widest text-slate-400">
+                        LIFEBOARD
+                    </p>
+                </div>
+                <nav className="flex flex-1 flex-col gap-2">
+                    {pages.map((p) => (
+                        <button
+                            key={p.id}
+                            onClick={() => changePage(p.id)}
+                            className={`lb-nav ${page === p.id ? "active" : ""}`}
+                            aria-current={page === p.id ? "page" : undefined}
+                        >
+                            <p.icon size={22} />
+                            <span>{p.label}</span>
+                        </button>
+                    ))}
+                </nav>
+                <div className="text-center text-[10px] tracking-wide text-slate-500">
+                    TON QUOTIDIEN
+                </div>
+            </aside>
+            <section className="lb-main">
+                <TopBar
+                    firstName={settings.firstName}
+                    city={settings.weatherCity}
+                    latitude={settings.weatherLatitude}
+                    longitude={settings.weatherLongitude}
+                    forecast={weather}
+                    onWeatherClick={() => changePage("weather")}
+                />
+                <div
+                    className="lb-content lb-scroll"
+                    key={page}
+                    data-lb-scroll
+                    {...contentScroll}
+                >
+                    {page === "home" && (
+                        <>
+                            <div className="lb-page-heading mb-5">
+                                <div>
+                                    <p className="lb-eyebrow">
+                                        TON ESPACE PERSONNEL
+                                    </p>
+                                    <h1>À la maison</h1>
+                                    <p>Un coup d’œil sur ton quotidien.</p>
+                                </div>
+                                <span className="lb-home-badge">
+                                    <Sparkles size={16} /> Ton rythme, tes
+                                    envies
+                                </span>
+                            </div>
+                            <div className="lb-home-stats mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+                                {[
+                                    {
+                                        label: "Recettes disponibles",
+                                        value: available.length,
+                                        icon: Utensils,
+                                        p: "meals",
+                                    },
+                                    {
+                                        label: "Courses à acheter",
+                                        value: remaining,
+                                        icon: ShoppingCart,
+                                        p: "shopping",
+                                    },
+                                    {
+                                        label: "Tâches à faire",
+                                        value: pendingTasks.length,
+                                        icon: ListChecks,
+                                        p: "house",
+                                    },
+                                    {
+                                        label:
+                                            "Météo à " + settings.weatherCity,
+                                        value: weather
+                                            ? `${Math.round(weather.temperature)}°`
+                                            : "—",
+                                        icon: CloudSun,
+                                        p: "weather",
+                                    },
+                                ].map((s) => (
+                                    <button
+                                        key={s.p}
+                                        onClick={() => changePage(s.p as Page)}
+                                        className={`lb-stat lb-stat-${s.p}`}
+                                    >
+                                        <span className="lb-stat-icon">
+                                            <s.icon size={22} />
+                                        </span>
+                                        <ArrowRight
+                                            className="lb-stat-arrow"
+                                            size={17}
+                                        />
+                                        <div className="text-3xl font-bold">
+                                            {s.value}
+                                        </div>
+                                        <div className="text-xs text-slate-400">
+                                            {s.label}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="lb-home-panels grid gap-5 xl:grid-cols-2">
+                                <Panel
+                                    title="Qu’est-ce qu’on mange ?"
+                                    subtitle="Aucun planning imposé"
+                                    action={
+                                        <button
+                                            className="lb-link"
+                                            onClick={() => changePage("meals")}
+                                        >
+                                            Tout voir <ArrowRight size={16} />
+                                        </button>
+                                    }
+                                >
+                                    {selected && plan ? (
+                                        <div className="space-y-3">
+                                            <FoodImage
+                                                plan={plan}
+                                                meal={selected}
+                                            />
+                                            <h3 className="text-xl font-bold">
+                                                {selected.meal.title}
+                                            </h3>
+                                            <button
+                                                className="lb-primary w-full"
+                                                onClick={() =>
+                                                    setDetail(selected)
+                                                }
+                                            >
+                                                Ouvrir ma recette
+                                            </button>
+                                        </div>
+                                    ) : available.length ? (
+                                        <div className="grid grid-cols-2 gap-3">
+                                            {available
+                                                .slice(0, 2)
+                                                .map(mealCard)}
+                                        </div>
+                                    ) : (
+                                        <div className="lb-empty">
+                                            <ChefHat size={36} />
+                                            <p>
+                                                Prépare ta prochaine sélection
+                                                de recettes.
+                                            </p>
+                                            <button
+                                                className="lb-primary"
+                                                onClick={() =>
+                                                    changePage("meals")
+                                                }
+                                            >
+                                                Trouver des idées
+                                            </button>
+                                        </div>
+                                    )}
+                                </Panel>
+                                <Panel
+                                    title="À faire chez toi"
+                                    subtitle="Les tâches reviennent automatiquement"
+                                    action={
+                                        <button
+                                            className="lb-link"
+                                            onClick={() => changePage("house")}
+                                        >
+                                            Gérer <ArrowRight size={16} />
+                                        </button>
+                                    }
+                                >
+                                    {pendingTasks.length ? (
+                                        pendingTasks.slice(0, 4).map(taskRow)
+                                    ) : (
+                                        <div className="lb-empty">
+                                            <Sparkles size={32} />
+                                            Tout est à jour !
+                                        </div>
+                                    )}
+                                </Panel>
+                                <Panel
+                                    title="Mes chats"
+                                    subtitle="Leurs petites habitudes"
+                                >
+                                    <div className="flex items-center gap-3 text-teal-300">
+                                        <PawPrint size={26} />
+                                        <span className="font-medium">
+                                            Routine quotidienne
+                                        </span>
+                                    </div>
+                                    {data.tasks
+                                        .filter((t) => t.category === "Chats")
+                                        .map(taskRow)}
+                                </Panel>
+                                <Panel
+                                    title="Météo aujourd’hui"
+                                    subtitle={settings.weatherCity}
+                                    action={
+                                        <button
+                                            className="lb-link"
+                                            onClick={() =>
+                                                changePage("weather")
+                                            }
+                                        >
+                                            Prévisions <ArrowRight size={16} />
+                                        </button>
+                                    }
+                                >
+                                    {weather ? (
+                                        <div className="lb-home-weather">
+                                            <div className="flex items-center gap-4">
+                                                {getWeatherIcon(
+                                                    weather.weatherCode,
+                                                    54,
+                                                    weather.isDay,
+                                                )}
+                                                <div>
+                                                    <div className="text-4xl font-bold">
+                                                        {Math.round(
+                                                            weather.temperature,
+                                                        )}
+                                                        °
+                                                    </div>
+                                                    <div className="text-sm text-slate-300">
+                                                        {weatherLabel(
+                                                            weather.weatherCode,
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="flex flex-wrap gap-3 text-sm text-sky-200">
+                                                <span className="flex items-center gap-1">
+                                                    <Droplets size={16} />
+                                                    {weather.daily[0]
+                                                        ?.precipitationProbability ??
+                                                        "—"}
+                                                    % pluie
+                                                </span>
+                                                <span className="flex items-center gap-1">
+                                                    <Wind size={16} />
+                                                    {Math.round(
+                                                        weather.windSpeed,
+                                                    )}{" "}
+                                                    km/h
+                                                </span>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p className="text-slate-400">
+                                            {weatherError
+                                                ? "Météo indisponible pour le moment."
+                                                : "Chargement…"}
+                                        </p>
+                                    )}
+                                </Panel>
+                            </div>
+                        </>
+                    )}
+                    {page === "meals" && (
+                        <>
+                            <div className="lb-page-heading mb-5">
+                                <div>
+                                    <p className="lb-eyebrow text-orange-300">
+                                        À TABLE
+                                    </p>
+                                    <h1 className="text-3xl font-bold">
+                                        Ma cuisine
+                                    </h1>
+                                    <p className="text-slate-400">
+                                        Choisis ce qui te fait envie, quand tu
+                                        veux.
+                                    </p>
+                                </div>
+                                <button
+                                    className="lb-primary flex items-center gap-2"
+                                    disabled={
+                                        requesting || generation?.isGenerating
+                                    }
+                                    onClick={() => void generate()}
+                                >
+                                    <RefreshCw size={18} /> Nouvelle sélection
+                                </button>
+                            </div>
+                            {(generation?.isGenerating || requesting) && (
+                                <div className="lb-panel mb-4">
+                                    <p className="font-bold">
+                                        Création des recettes et des images…
+                                    </p>
+                                    <p className="text-slate-400">
+                                        Recettes : {generation?.mealPlan ?? 0}/1
+                                        · Images : {generation?.images ?? 0}/
+                                        {generation?.imagesMax ?? 7}
+                                    </p>
+                                    <progress
+                                        className="mt-3 w-full accent-teal-400"
+                                        max={8}
+                                        value={
+                                            (generation?.mealPlan ?? 0) +
+                                            (generation?.images ?? 0)
+                                        }
+                                    />
+                                    {generation?.waitReason && (
+                                        <p>{generation.waitReason}</p>
+                                    )}
+                                </div>
+                            )}
+                            {(generationError || generation?.error) && (
+                                <p
+                                    className="lb-panel mb-4 text-rose-300"
+                                    role="alert"
+                                >
+                                    {generationError || generation?.error}
+                                </p>
+                            )}
+                            <div className="mb-4 flex flex-wrap items-center gap-3">
+                                <span className="lb-counter-pill text-teal-300 font-bold">
+                                    {available.length} recette(s) disponible(s)
+                                </span>
+                                <button
+                                    className="lb-secondary"
+                                    onClick={() => setShowCooked((v) => !v)}
+                                >
+                                    {showCooked
+                                        ? "Masquer les plats cuisinés"
+                                        : "Voir aussi les plats cuisinés"}
+                                </button>
+                                {available.length > 0 && (
+                                    <button
+                                        className="lb-secondary"
+                                        onClick={() =>
+                                            choose(
+                                                available[
+                                                    Math.floor(
+                                                        Math.random() *
+                                                            available.length,
+                                                    )
+                                                ],
+                                            )
+                                        }
+                                    >
+                                        Surprends-moi !
+                                    </button>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-4">
+                                {(showCooked
+                                    ? (plan?.days ?? [])
+                                    : available
+                                ).map(mealCard)}
+                            </div>
+                            {!available.length && !showCooked && (
+                                <div className="lb-empty lb-panel">
+                                    <ChefHat size={36} />
+                                    Aucune recette disponible. Lance une
+                                    nouvelle sélection pour commencer.
+                                </div>
+                            )}
+                        </>
+                    )}
+                    {page === "shopping" && (
+                        <>
+                            <div className="lb-page-heading mb-5">
+                                <div>
+                                    <p className="lb-eyebrow">
+                                        LISTE INTELLIGENTE
+                                    </p>
+                                    <h1 className="text-3xl font-bold">
+                                        Mes courses
+                                    </h1>
+                                    <p className="text-slate-400">
+                                        {remaining} article(s) restant(s) à
+                                        acheter.
+                                    </p>
+                                </div>
+                                <button
+                                    className="lb-secondary"
+                                    disabled={!shoppingText}
+                                    onClick={() => setShowQr(true)}
+                                >
+                                    Liste sur téléphone · QR
+                                </button>
+                            </div>
+                            <form
+                                className="mb-5 flex gap-2"
+                                onSubmit={addItem}
+                            >
+                                <input
+                                    className="input"
+                                    placeholder="Ex. croquettes, papier toilette…"
+                                    value={itemName}
+                                    onChange={(e) =>
+                                        setItemName(e.target.value)
+                                    }
+                                />
+                                <button
+                                    className="lb-primary"
+                                    aria-label="Ajouter aux courses"
+                                >
+                                    <Plus />
+                                </button>
+                            </form>
+                            <div className="grid gap-4 lg:grid-cols-2">
+                                <Panel
+                                    title="Mes ajouts"
+                                    subtitle="Maison, chats et envies"
+                                >
+                                    <>
+                                        {data.shopping.length ? (
+                                            data.shopping.map((i) => (
+                                                <div
+                                                    className="lb-row"
+                                                    key={i.id}
+                                                >
+                                                    <button
+                                                        aria-label={`Cocher ${i.name}`}
+                                                        className={`lb-check ${i.done ? "lb-checked" : ""}`}
+                                                        onClick={() =>
+                                                            setData((d) => ({
+                                                                ...d,
+                                                                shopping:
+                                                                    d.shopping.map(
+                                                                        (x) =>
+                                                                            x.id ===
+                                                                            i.id
+                                                                                ? {
+                                                                                      ...x,
+                                                                                      done: !x.done,
+                                                                                  }
+                                                                                : x,
+                                                                    ),
+                                                            }))
+                                                        }
+                                                    >
+                                                        {i.done && (
+                                                            <Check size={18} />
+                                                        )}
+                                                    </button>
+                                                    <span
+                                                        className={`flex-1 ${i.done ? "line-through text-slate-500" : ""}`}
+                                                    >
+                                                        {i.name}
+                                                    </span>
+                                                    <button
+                                                        className="lb-icon"
+                                                        aria-label={`Supprimer ${i.name}`}
+                                                        onClick={() =>
+                                                            setData((d) => ({
+                                                                ...d,
+                                                                shopping:
+                                                                    d.shopping.filter(
+                                                                        (x) =>
+                                                                            x.id !==
+                                                                            i.id,
+                                                                    ),
+                                                            }))
+                                                        }
+                                                    >
+                                                        <Trash2 size={18} />
+                                                    </button>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <p className="text-slate-400">
+                                                Ajoute ce dont tu as besoin.
+                                            </p>
+                                        )}
+                                    </>
+                                </Panel>
+                                {Object.keys(plan?.shopping_list ?? {}).map(
+                                    (category) => (
+                                        <Panel
+                                            key={category}
+                                            title={
+                                                categoryNames[category] ??
+                                                category
+                                            }
+                                            subtitle="Sélection de recettes"
+                                        >
+                                            {generatedItems
+                                                .filter(
+                                                    (i) =>
+                                                        i.category === category,
+                                                )
+                                                .map((i) => (
+                                                    <div
+                                                        key={i.id}
+                                                        className="lb-row"
+                                                    >
+                                                        <button
+                                                            aria-label={`Cocher ${i.name}`}
+                                                            className={`lb-check ${data.bought.includes(i.id) ? "lb-checked" : ""}`}
+                                                            onClick={() =>
+                                                                toggleBought(
+                                                                    i.id,
+                                                                )
+                                                            }
+                                                        >
+                                                            {data.bought.includes(
+                                                                i.id,
+                                                            ) && (
+                                                                <Check
+                                                                    size={18}
+                                                                />
+                                                            )}
+                                                        </button>
+                                                        <span
+                                                            className={`flex-1 ${data.bought.includes(i.id) ? "line-through text-slate-500" : ""}`}
+                                                        >
+                                                            {i.quantity}{" "}
+                                                            {i.unit} · {i.name}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                        </Panel>
+                                    ),
+                                )}
+                            </div>
+                            {showQr && (
+                                <div className="lb-overlay">
+                                    <div
+                                        className="lb-panel lb-scroll max-h-[90vh] overflow-y-auto max-w-lg text-center"
+                                        data-lb-scroll
+                                        {...qrScroll}
+                                    >
+                                        <button
+                                            className="lb-icon ml-auto"
+                                            aria-label="Fermer"
+                                            onClick={() => setShowQr(false)}
+                                        >
+                                            <X />
+                                        </button>
+                                        <h2 className="mb-4 text-xl font-bold">
+                                            Scanner ma liste
+                                        </h2>
+                                        {shoppingText.length < 1800 ? (
+                                            <div className="mx-auto w-fit rounded-xl bg-white p-4">
+                                                <QRCode
+                                                    value={shoppingText}
+                                                    size={240}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <p>
+                                                La liste est trop longue pour un
+                                                QR code unique.
+                                            </p>
+                                        )}
+                                        <textarea
+                                            aria-label="Liste des courses"
+                                            readOnly
+                                            className="input mt-4 h-32"
+                                            value={shoppingText}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+                    {page === "house" && (
+                        <>
+                            <div className="lb-page-heading mb-5">
+                                <div>
+                                    <p className="lb-eyebrow">
+                                        ENTRETIEN & ROUTINES
+                                    </p>
+                                    <h1>Ma maison</h1>
+                                    <p>
+                                        Un suivi simple de ton appartement et de
+                                        tes chats.
+                                    </p>
+                                </div>
+                                <span className="lb-counter-pill">
+                                    {pendingTasks.length} à faire ·{" "}
+                                    {data.tasks.length - pendingTasks.length}{" "}
+                                    terminées
+                                </span>
+                            </div>
+                            <form
+                                className="lb-panel mb-5 flex flex-wrap gap-3"
+                                onSubmit={addTask}
+                            >
+                                <input
+                                    className="input flex-1 min-w-48"
+                                    placeholder="Nouvelle tâche…"
+                                    value={taskName}
+                                    onChange={(e) =>
+                                        setTaskName(e.target.value)
+                                    }
+                                />
+                                <select
+                                    className="lb-select"
+                                    value={taskInterval}
+                                    onChange={(e) =>
+                                        setTaskInterval(Number(e.target.value))
+                                    }
+                                >
+                                    {[0, 1, 2, 3, 7, 14, 30, 90].map((n) => (
+                                        <option key={n} value={n}>
+                                            {n
+                                                ? `Tous les ${n} jours`
+                                                : "Une seule fois"}
+                                        </option>
+                                    ))}
+                                </select>
+                                <button className="lb-primary flex items-center gap-2">
+                                    <Plus size={18} /> Ajouter
+                                </button>
+                            </form>
+                            <div className="grid gap-4 lg:grid-cols-2">
+                                <Panel
+                                    title="À faire"
+                                    subtitle={`${pendingTasks.length} tâche(s) en attente`}
+                                >
+                                    {pendingTasks.length ? (
+                                        pendingTasks.map(taskRow)
+                                    ) : (
+                                        <p className="text-teal-300">
+                                            Tout est fait !
+                                        </p>
+                                    )}
+                                </Panel>
+                                <Panel
+                                    title="Terminé"
+                                    subtitle="L’historique de tes dernières actions"
+                                >
+                                    {data.tasks
+                                        .filter((t) => !due(t, now))
+                                        .map(taskRow)}
+                                </Panel>
+                            </div>
+                        </>
+                    )}
+                    {page === "weather" && (
+                        <WeatherPage
+                            weather={weather}
+                            city={settings.weatherCity}
+                            error={weatherError}
+                            retry={retryWeather}
+                        />
+                    )}
+                    {page === "settings" && (
+                        <>
+                            <div className="lb-page-heading mb-5">
+                                <div>
+                                    <p className="lb-eyebrow">CONFIGURATION</p>
+                                    <h1>Paramètres</h1>
+                                    <p>
+                                        Personnalise LifeBoard et gère ses mises
+                                        à jour.
+                                    </p>
+                                </div>
+                            </div>
+                            <SystemSettings
+                                settings={settings}
+                                onChange={(v: AppSettings) => setSettings(v)}
+                            />
+                        </>
+                    )}
+                </div>
+            </section>
+            {detail && plan && (
+                <div className="lb-overlay">
+                    <section className="lb-panel flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden">
+                        <div className="mb-4 flex items-start justify-between gap-3">
+                            <div>
+                                <h2 className="text-2xl font-bold">
+                                    {detail.meal.title}
+                                </h2>
+                                <p className="text-slate-400">
+                                    {detail.meal.total_time} min ·{" "}
+                                    {detail.meal.portions} portions
+                                </p>
+                            </div>
+                            <button
+                                className="lb-icon"
+                                aria-label="Fermer"
+                                onClick={() => setDetail(null)}
+                            >
+                                <X />
+                            </button>
+                        </div>
+                        <div
+                            className="lb-scroll grid min-h-0 flex-1 gap-5 overflow-y-auto lg:grid-cols-2"
+                            data-lb-scroll
+                            {...recipeScroll}
+                        >
+                            <div>
+                                <FoodImage plan={plan} meal={detail} />
+                                <p className="my-4 text-slate-300">
+                                    {detail.meal.description}
+                                </p>
+                                <h3 className="mb-2 font-bold text-teal-300">
+                                    Ingrédients
+                                </h3>
+                                {detail.ingredients.map((i, n) => (
+                                    <div className="lb-row" key={n}>
+                                        {i.quantity} {i.unit} {i.name}
+                                        {i.from_pantry && (
+                                            <span className="ml-auto text-xs text-slate-400">
+                                                Placard
+                                            </span>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                            <div>
+                                <h3 className="mb-3 font-bold text-teal-300">
+                                    Préparation
+                                </h3>
+                                {detail.recipe.map((s) => (
+                                    <div
+                                        className="mb-3 rounded-xl bg-white/5 p-3"
+                                        key={s.step}
+                                    >
+                                        <p className="mb-1 text-sm font-bold text-teal-300">
+                                            Étape {s.step}
+                                        </p>
+                                        {s.text}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                            <button
+                                className="lb-secondary flex-1"
+                                onClick={() => {
+                                    setData((d) => ({
+                                        ...d,
+                                        selected: mealId(plan, detail),
+                                    }));
+                                    setDetail(null);
+                                }}
+                                disabled={data.cooked.includes(
+                                    mealId(plan, detail),
+                                )}
+                            >
+                                Garder pour mon prochain repas
+                            </button>
+                            <button
+                                className="lb-primary flex-1"
+                                onClick={() => markCooked(detail)}
+                            >
+                                {data.cooked.includes(mealId(plan, detail))
+                                    ? "Remettre dans mes choix"
+                                    : "Marquer comme cuisiné"}
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            )}
+        </main>
+    );
 }

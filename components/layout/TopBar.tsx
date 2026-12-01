@@ -10,6 +10,8 @@ type TopBarProps = {
     latitude: number;
     longitude: number;
     isPresentation?: boolean;
+    forecast?: WeatherData | null;
+    onWeatherClick?: () => void;
 };
 
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -20,11 +22,14 @@ export default function TopBar({
     latitude,
     longitude,
     isPresentation = false,
+    forecast,
+    onWeatherClick,
 }: TopBarProps) {
-    const [now, setNow] = useState(new Date());
+    const [now, setNow] = useState<Date | null>(null);
     const [weather, setWeather] = useState<WeatherData | null>(null);
 
     useEffect(() => {
+        setNow(new Date());
         const clockInterval = setInterval(() => {
             setNow(new Date());
         }, 1000);
@@ -33,6 +38,7 @@ export default function TopBar({
     }, []);
 
     useEffect(() => {
+        if (forecast !== undefined) return;
         let isCancelled = false;
         let retryTimeout: ReturnType<typeof setTimeout> | null = null;
         let refreshInterval: ReturnType<typeof setInterval> | null = null;
@@ -159,7 +165,9 @@ export default function TopBar({
                 handleVisibilityChange,
             );
         };
-    }, [latitude, longitude]);
+    }, [latitude, longitude, forecast]);
+
+    const displayedWeather = forecast === undefined ? weather : forecast;
 
     return (
         <header className="flex h-[88px] items-center justify-between rounded-2xl border border-white/10 bg-[#0b1623] px-8">
@@ -183,29 +191,41 @@ export default function TopBar({
 
             <div className="text-center">
                 <div className="text-4xl font-bold">
-                    {now.toLocaleTimeString("fr-FR", {
+                    {now?.toLocaleTimeString("fr-FR", {
                         hour: "2-digit",
                         minute: "2-digit",
-                    })}
+                    }) ?? "--:--"}
                 </div>
 
                 <div className="text-sm text-slate-400">
-                    {now.toLocaleDateString("fr-FR", {
+                    {now?.toLocaleDateString("fr-FR", {
                         weekday: "long",
                         day: "2-digit",
                         month: "long",
                         year: "numeric",
-                    })}
+                    }) ?? " "}
                 </div>
             </div>
 
-            <div className="flex items-center gap-3 text-right">
-                {weather ? getWeatherIcon(weather.weatherCode, 36) : null}
+            <button
+                type="button"
+                className="lb-top-weather flex items-center gap-3 text-right"
+                onClick={onWeatherClick}
+                disabled={!onWeatherClick}
+                aria-label={`Météo à ${city}`}
+            >
+                {displayedWeather
+                    ? getWeatherIcon(
+                          displayedWeather.weatherCode,
+                          36,
+                          displayedWeather.isDay,
+                      )
+                    : null}
 
                 <div>
                     <div className="text-2xl font-bold">
-                        {weather
-                            ? `${Math.round(weather.temperature)}°C`
+                        {displayedWeather
+                            ? `${Math.round(displayedWeather.temperature)}°C`
                             : "--°C"}
                     </div>
 
@@ -213,7 +233,7 @@ export default function TopBar({
                         {city || "Localisation"}
                     </div>
                 </div>
-            </div>
+            </button>
         </header>
     );
 }
