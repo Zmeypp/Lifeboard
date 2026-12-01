@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getWeatherIcon } from "@/components/weather/weatherIcons";
 import type { WeatherData } from "@/lib/weather";
+import NetworkIndicator from "./NetworkIndicator";
 
 type TopBarProps = {
     firstName: string;
@@ -207,33 +208,36 @@ export default function TopBar({
                 </div>
             </div>
 
-            <button
-                type="button"
-                className="lb-top-weather flex items-center gap-3 text-right"
-                onClick={onWeatherClick}
-                disabled={!onWeatherClick}
-                aria-label={`Météo à ${city}`}
-            >
-                {displayedWeather
-                    ? getWeatherIcon(
-                          displayedWeather.weatherCode,
-                          36,
-                          displayedWeather.isDay,
-                      )
-                    : null}
+            <div className="lb-top-actions">
+                <button
+                    type="button"
+                    className="lb-top-weather flex items-center gap-3 text-right"
+                    onClick={onWeatherClick}
+                    disabled={!onWeatherClick}
+                    aria-label={`Météo à ${city}`}
+                >
+                    {displayedWeather
+                        ? getWeatherIcon(
+                              displayedWeather.weatherCode,
+                              36,
+                              displayedWeather.isDay,
+                          )
+                        : null}
 
-                <div>
-                    <div className="text-2xl font-bold">
-                        {displayedWeather
-                            ? `${Math.round(displayedWeather.temperature)}°C`
-                            : "--°C"}
-                    </div>
+                    <div>
+                        <div className="text-2xl font-bold">
+                            {displayedWeather
+                                ? `${Math.round(displayedWeather.temperature)}°C`
+                                : "--°C"}
+                        </div>
 
-                    <div className="text-sm text-slate-400">
-                        {city || "Localisation"}
+                        <div className="text-sm text-slate-400">
+                            {city || "Localisation"}
+                        </div>
                     </div>
-                </div>
-            </button>
+                </button>
+                <NetworkIndicator />
+            </div>
         </header>
     );
 }

@@ -310,6 +310,98 @@ body {
 .lb-top-weather:hover {
     background: #334860;
 }
+.lb-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-shrink: 0;
+}
+.lb-network-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    border: 1px solid #94a3b826;
+    border-radius: 14px;
+    padding: 10px 12px;
+    min-height: 56px;
+    background: #23344b55;
+    text-align: left;
+}
+.lb-network-button:hover {
+    background: #334860;
+}
+.lb-network-dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    top: -2px;
+    right: -3px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #172638;
+}
+.lb-network-caption {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.lb-network-caption strong {
+    font-size: 12px;
+}
+.lb-network-caption span {
+    color: #a6b6c8;
+    font-size: 11px;
+}
+.lb-network-overlay {
+    z-index: 80;
+}
+.lb-network-modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 620px;
+    max-height: 92dvh;
+}
+.lb-network-summary {
+    padding: 16px;
+    border-radius: 15px;
+    background: linear-gradient(130deg, #20394b, #18263c);
+    border: 1px solid #94a3b833;
+}
+.lb-network-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.lb-network-modal button {
+    cursor: pointer;
+}
+.lb-network-modal button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+@media (max-width: 900px) {
+    .lb-network-caption {
+        display: none;
+    }
+    .lb-network-button {
+        min-width: 46px;
+        min-height: 46px;
+        padding: 10px;
+    }
+    .lb-top-actions {
+        gap: 5px;
+    }
+    .lb-main > header .lb-network-button svg {
+        display: block;
+    }
+}
+@media (max-width: 540px) {
+    .lb-top-actions .lb-top-weather {
+        display: none;
+    }
+}
 .lb-page-heading {
     display: flex;
     align-items: flex-end;
@@ -631,7 +723,7 @@ body {
     .lb-main > header {
         height: 64px;
     }
-    .lb-main > header > .lb-top-weather {
+    .lb-main > header .lb-top-weather {
         display: none;
     }
     .lb-content {
