@@ -103,13 +103,39 @@ export default function WeatherPage({
     city,
     error,
     retry,
+    onChooseLocation,
 }: {
     weather: WeatherData | null;
     city: string;
     error: boolean;
     retry: () => void;
+    onChooseLocation?: () => void;
 }) {
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
+    if (!city)
+        return (
+            <>
+                <div className="lb-page-heading mb-5">
+                    <div>
+                        <p className="lb-eyebrow">PRÉVISIONS LOCALES</p>
+                        <h1>Météo</h1>
+                    </div>
+                </div>
+                <div className="lb-panel lb-empty">
+                    <MapPin size={54} className="text-teal-300" />
+                    <h2 className="text-xl font-bold">
+                        Renseigne ta ville ou ton village
+                    </h2>
+                    <p>
+                        Choisis une localisation pour retrouver les prévisions
+                        locales.
+                    </p>
+                    <button className="lb-primary" onClick={onChooseLocation}>
+                        Choisir ma ville
+                    </button>
+                </div>
+            </>
+        );
     if (!weather)
         return (
             <>

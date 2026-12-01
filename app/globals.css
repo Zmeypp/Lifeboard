@@ -407,6 +407,104 @@ body {
     color: #cbd5e1;
     scrollbar-gutter: stable;
 }
+.lb-city-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: linear-gradient(135deg, #16413f, #1c2f42);
+    border: 1px solid #5eead450;
+    border-radius: 14px;
+}
+.lb-city-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: #5eead422;
+    color: #99f6e4;
+}
+.lb-city-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: #0008;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 8px 12px;
+}
+.lb-city-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: min(100%, 650px);
+    max-height: calc(100dvh - 16px);
+    padding: 10px 14px;
+    overflow: hidden;
+}
+.lb-city-dialog .lb-icon {
+    min-height: 32px;
+    padding: 4px;
+}
+.lb-city-input {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #5eead466;
+    border-radius: 12px;
+    background: #0a1927;
+    padding: 5px 10px;
+    flex-shrink: 0;
+}
+.lb-city-input input {
+    width: 100%;
+    min-width: 0;
+    outline: none;
+    padding: 9px 0;
+    user-select: text;
+}
+.lb-city-results {
+    min-height: 0;
+    max-height: 42vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 10px;
+    background: #0b1524;
+}
+.lb-city-dialog .lb-city-results {
+    flex: 1;
+    max-height: min(28vh, 245px);
+}
+.lb-city-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    min-height: 49px;
+    border-bottom: 1px solid #94a3b822;
+}
+.lb-city-option:hover,
+.lb-city-option.is-active {
+    background: #24404c;
+}
+.lb-city-dialog button {
+    cursor: pointer;
+}
+.lb-city-credit {
+    flex-shrink: 0;
+}
+@media (max-height: 400px) {
+    .lb-city-dialog .lb-city-results {
+        max-height: unset;
+    }
+    .lb-city-credit {
+        display: none;
+    }
+}
 .lb-update-fill {
     height: 100%;
     border-radius: 999px;

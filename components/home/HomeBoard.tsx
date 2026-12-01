@@ -22,7 +22,11 @@ import {
     RefreshCw,
 } from "lucide-react";
 import TopBar from "@/components/layout/TopBar";
-import { initialSettings, type AppSettings } from "@/data/settings";
+import {
+    initialSettings,
+    restoreSettings,
+    type AppSettings,
+} from "@/data/settings";
 import type { MealDay, MealPlan } from "@/types/mealPlan";
 import SystemSettings from "./SystemSettings";
 import QRCode from "react-qr-code";
@@ -214,7 +218,11 @@ export default function HomeBoard() {
         weather,
         error: weatherError,
         retry: retryWeather,
-    } = useWeatherForecast(settings.weatherLatitude, settings.weatherLongitude);
+    } = useWeatherForecast(
+        settings.weatherLatitude,
+        settings.weatherLongitude,
+        ready && Boolean(settings.weatherLocation),
+    );
     const contentScroll = useTouchScroll();
     const recipeScroll = useTouchScroll();
     const sidebarScroll = useTouchScroll();
@@ -229,8 +237,7 @@ export default function HomeBoard() {
         }
         try {
             const saved = localStorage.getItem("lifeboard_settings");
-            if (saved)
-                setSettings({ ...initialSettings, ...JSON.parse(saved) });
+            if (saved) setSettings(restoreSettings(JSON.parse(saved)));
         } catch {
             /* retain defaults */
         }
@@ -525,7 +532,11 @@ export default function HomeBoard() {
                     latitude={settings.weatherLatitude}
                     longitude={settings.weatherLongitude}
                     forecast={weather}
-                    onWeatherClick={() => changePage("weather")}
+                    onWeatherClick={() =>
+                        changePage(
+                            settings.weatherLocation ? "weather" : "settings",
+                        )
+                    }
                 />
                 <div
                     className="lb-content lb-scroll"
@@ -569,8 +580,9 @@ export default function HomeBoard() {
                                         p: "house",
                                     },
                                     {
-                                        label:
-                                            "Météo à " + settings.weatherCity,
+                                        label: settings.weatherLocation
+                                            ? "Météo à " + settings.weatherCity
+                                            : "Choisir une ville",
                                         value: weather
                                             ? `${Math.round(weather.temperature)}°`
                                             : "—",
@@ -691,7 +703,10 @@ export default function HomeBoard() {
                                 </Panel>
                                 <Panel
                                     title="Météo aujourd’hui"
-                                    subtitle={settings.weatherCity}
+                                    subtitle={
+                                        settings.weatherCity ||
+                                        "Aucune ville sélectionnée"
+                                    }
                                     action={
                                         <button
                                             className="lb-link"
@@ -744,9 +759,11 @@ export default function HomeBoard() {
                                         </div>
                                     ) : (
                                         <p className="text-slate-400">
-                                            {weatherError
-                                                ? "Météo indisponible pour le moment."
-                                                : "Chargement…"}
+                                            {!settings.weatherLocation
+                                                ? "Renseigne ta ville ou ton village dans les paramètres."
+                                                : weatherError
+                                                  ? "Météo indisponible pour le moment."
+                                                  : "Chargement…"}
                                         </p>
                                     )}
                                 </Panel>
@@ -1133,6 +1150,8 @@ export default function HomeBoard() {
                             city={settings.weatherCity}
                             error={weatherError}
                             retry={retryWeather}
+                            onChooseLocation={() => changePage("settings")}
+                            key={settings.weatherLocation?.id ?? "none"}
                         />
                     )}
                     {page === "settings" && (

@@ -6,10 +6,13 @@ import type { WeatherData } from "@/lib/weather";
 export default function useWeatherForecast(
     latitude: number,
     longitude: number,
+    enabled = true,
 ) {
     const [weather, setWeather] = useState<WeatherData | null>(null);
     const [error, setError] = useState(false);
     const [refresh, setRefresh] = useState(0);
+    const [resultKey, setResultKey] = useState("");
+    const locationKey = `${latitude}:${longitude}`;
     useEffect(() => {
         let cancelled = false;
         let active = false;
@@ -17,6 +20,7 @@ export default function useWeatherForecast(
         let timer: ReturnType<typeof setTimeout>;
         setWeather(null);
         setError(false);
+        if (!enabled) return;
         async function load() {
             if (cancelled || active) return;
             active = true;
@@ -36,10 +40,14 @@ export default function useWeatherForecast(
                 const value: WeatherData = await response.json();
                 if (!cancelled) {
                     setWeather(value);
+                    setResultKey(locationKey);
                     setError(false);
                 }
             } catch {
-                if (!cancelled) setError(true);
+                if (!cancelled) {
+                    setError(true);
+                    setResultKey(locationKey);
+                }
                 delay = 15000;
             } finally {
                 clearTimeout(timeout);
@@ -59,6 +67,10 @@ export default function useWeatherForecast(
             controller?.abort();
             window.removeEventListener("online", online);
         };
-    }, [latitude, longitude, refresh]);
-    return { weather, error, retry: () => setRefresh((v) => v + 1) };
+    }, [latitude, longitude, refresh, enabled, locationKey]);
+    return {
+        weather: enabled && resultKey === locationKey ? weather : null,
+        error: enabled && resultKey === locationKey && error,
+        retry: () => setRefresh((v) => v + 1),
+    };
 }

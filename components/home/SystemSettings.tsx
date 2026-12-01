@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AppSettings } from "@/data/settings";
+import { withLocation, type AppSettings } from "@/data/settings";
+import CityPicker from "./CityPicker";
 import OsUpdates from "./OsUpdates";
 
 type UpdateStatus = {
@@ -248,54 +249,12 @@ export default function SystemSettings({
                         }
                     />
                 </label>
-                <label className="block text-sm text-slate-400">
-                    Ville
-                    <input
-                        className="input mt-2"
-                        value={settings.weatherCity}
-                        onChange={(e) =>
-                            onChange({
-                                ...settings,
-                                weatherCity: e.target.value,
-                            })
-                        }
-                    />
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                    {(["weatherLatitude", "weatherLongitude"] as const).map(
-                        (field, i) => (
-                            <label
-                                key={field}
-                                className="text-sm text-slate-400"
-                            >
-                                {i ? "Longitude" : "Latitude"}
-                                <input
-                                    key={field + settings[field]}
-                                    type="number"
-                                    step="any"
-                                    className="input mt-2"
-                                    defaultValue={settings[field]}
-                                    onBlur={(e) => {
-                                        const n = Number(e.target.value);
-                                        if (
-                                            e.target.value &&
-                                            Number.isFinite(n) &&
-                                            Math.abs(n) <= (i ? 180 : 90)
-                                        )
-                                            onChange({
-                                                ...settings,
-                                                [field]: n,
-                                            });
-                                        else
-                                            e.target.value = String(
-                                                settings[field],
-                                            );
-                                    }}
-                                />
-                            </label>
-                        ),
-                    )}
-                </div>
+                <CityPicker
+                    location={settings.weatherLocation ?? null}
+                    onChange={(location) =>
+                        onChange(withLocation(settings, location))
+                    }
+                />
             </section>
             <section className="lb-panel space-y-4">
                 <div className="text-xs font-semibold tracking-widest text-teal-300 uppercase">

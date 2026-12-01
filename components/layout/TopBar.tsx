@@ -214,7 +214,11 @@ export default function TopBar({
                     className="lb-top-weather flex items-center gap-3 text-right"
                     onClick={onWeatherClick}
                     disabled={!onWeatherClick}
-                    aria-label={`Météo à ${city}`}
+                    aria-label={
+                        city
+                            ? `Météo à ${city}`
+                            : "Choisir une ville pour la météo"
+                    }
                 >
                     {displayedWeather
                         ? getWeatherIcon(
@@ -228,11 +232,13 @@ export default function TopBar({
                         <div className="text-2xl font-bold">
                             {displayedWeather
                                 ? `${Math.round(displayedWeather.temperature)}°C`
-                                : "--°C"}
+                                : city
+                                  ? "--°C"
+                                  : "—"}
                         </div>
 
                         <div className="text-sm text-slate-400">
-                            {city || "Localisation"}
+                            {city || "Choisir une ville"}
                         </div>
                     </div>
                 </button>
