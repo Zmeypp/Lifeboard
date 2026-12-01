@@ -71,12 +71,15 @@ export function effectiveFoodRule(
     group: FoodGroupId,
     name: string,
 ): FoodRule {
-    const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/œ/g, "oe").trim();
+    const fold = (s: string) =>
+        s
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .replace(/œ/g, "oe")
+            .trim();
     return (
-        rules.products.find(
-            (p) =>
-                fold(p.name) === fold(name),
-        )?.rule ??
+        rules.products.find((p) => fold(p.name) === fold(name))?.rule ??
         rules.groups[group] ??
         rules.base
     );
@@ -118,7 +121,12 @@ export type FoodPreferences = {
     favorites: string[];
     wishes: string[];
 };
-export type RecipeSlot = { portions: number; wish: string };
+export type TemporaryException = { family: string; product: string };
+export type RecipeSlot = {
+    portions: number;
+    wish: string;
+    temporaryExceptions?: TemporaryException[];
+};
 export const equipmentOptions = [
     "Plaques de cuisson",
     "Poêle",
@@ -317,7 +325,20 @@ export function validSlots(
                 int(s.portions, 1, 12) &&
                 typeof s.wish === "string" &&
                 s.wish.length <= 100 &&
-                (!s.wish || p.wishes.includes(s.wish)),
+                (!s.wish || p.wishes.includes(s.wish)) &&
+                (s.temporaryExceptions === undefined ||
+                    (Array.isArray(s.temporaryExceptions) &&
+                        s.temporaryExceptions.length <= 20 &&
+                        (!!s.wish || s.temporaryExceptions.length === 0) &&
+                        s.temporaryExceptions.every(
+                            (x: TemporaryException) =>
+                                x &&
+                                typeof x.family === "string" &&
+                                p.exclusions.some((e) => e.name === x.family) &&
+                                typeof x.product === "string" &&
+                                x.product.trim().length > 0 &&
+                                x.product.length <= 100,
+                        ))),
         ) &&
         new Set(slots.filter((s) => s.wish).map((s) => s.wish)).size ===
             slots.filter((s) => s.wish).length

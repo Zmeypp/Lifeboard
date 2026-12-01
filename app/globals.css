@@ -1121,3 +1121,431 @@ body {
         min-height: 55px;
     }
 }
+
+/* LifeBoard — warm, tactile product styling. No expensive continuous animations. */
+.lb-section-hero {
+    padding: 17px 22px;
+    border-radius: 20px;
+    border: 1px solid #ffffff15;
+    background: linear-gradient(110deg, var(--section-tint, #304239), #202b25);
+}
+.lb-section-meals {
+    --section-tint: #4c3b2b;
+}
+.lb-section-shopping {
+    --section-tint: #2d4d3d;
+}
+.lb-section-house {
+    --section-tint: #413d50;
+}
+.lb-section-settings {
+    --section-tint: #35434a;
+}
+.lb-shell {
+    font-family:
+        system-ui,
+        -apple-system,
+        "Segoe UI",
+        sans-serif;
+    background:
+        radial-gradient(ellipse at 85% -20%, #233d36 0%, transparent 48%),
+        radial-gradient(ellipse at 10% 110%, #2a2520 0%, transparent 40%),
+        #101716;
+    color: #f3f5ef;
+    padding: 12px;
+    gap: 12px;
+}
+.lb-sidebar {
+    background: #192321;
+    border-color: #b6d2be15;
+    border-radius: 22px;
+    padding: 12px 8px;
+}
+.lb-brand {
+    background: #9ce5c1;
+    color: #173a2c;
+    box-shadow: 0 0 28px #8ce2b72b;
+}
+.lb-brand-block {
+    padding: 5px 0;
+}
+.lb-nav {
+    min-height: 57px;
+    color: #a7b5af;
+    font-weight: 600;
+    position: relative;
+}
+.lb-nav.active {
+    background: #31493d;
+    color: #baf7d6;
+    box-shadow: inset 0 0 0 1px #98e3b835;
+}
+.lb-nav.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 24%;
+    bottom: 24%;
+    width: 3px;
+    border-radius: 3px;
+    background: #a7eac5;
+}
+.lb-main {
+    gap: 12px;
+}
+.lb-main > header {
+    background: #192321;
+    border-color: #b6d2be1a;
+    border-radius: 20px;
+    box-shadow: none;
+}
+.lb-main > header h1 {
+    font-size: clamp(18px, 2.3vw, 26px);
+    letter-spacing: -0.04em;
+}
+.lb-top-weather,
+.lb-network-button {
+    background: #24332d;
+    border-color: #b6d2be20;
+}
+.lb-panel,
+.lb-stat {
+    border-radius: 20px;
+    background: #1b2622;
+    border-color: #b6d2be20;
+    box-shadow: 0 7px 22px #00000014;
+}
+.lb-panel h2 {
+    letter-spacing: -0.025em;
+}
+.lb-stat {
+    background: linear-gradient(145deg, var(--card-tint, #2d4037), #202b25 90%);
+    padding: 16px;
+}
+.lb-stat-icon {
+    border-radius: 15px;
+}
+.lb-stat-arrow {
+    opacity: 0.8;
+}
+.lb-stat .text-3xl {
+    font-size: 2rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.06em;
+}
+.lb-stat .text-sm {
+    line-height: 1.25;
+}
+.lb-meal {
+    background: #202a26;
+    border-color: #b6d2be22;
+    border-radius: 17px;
+}
+.lb-meal > div:first-child {
+    border-radius: 13px;
+}
+.lb-meal:hover,
+.lb-stat:hover {
+    border-color: #a7eac5;
+    box-shadow: 0 7px 20px #0002;
+}
+.lb-primary {
+    background: #a7eac5;
+    color: #15382b;
+    border: 1px solid #d5f9e340;
+    box-shadow: 0 3px 10px #0002;
+    font-weight: 750;
+}
+.lb-primary:hover {
+    background: #c3f5d9;
+}
+.lb-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+.lb-secondary,
+.lb-select,
+.input {
+    background: #24322b;
+    border-color: #b6d2be30;
+}
+.lb-select option {
+    background: #24322b;
+}
+.lb-shell button:focus-visible,
+.lb-shell input:focus-visible,
+.lb-shell select:focus-visible,
+.lb-shell summary:focus-visible {
+    outline: 2px solid #a7eac5;
+    outline-offset: 3px;
+}
+.lb-shell .lb-link {
+    color: #abe9c8;
+}
+.lb-row {
+    border-color: #b6d2be15;
+}
+.lb-page-heading h1 {
+    font-weight: 720;
+    letter-spacing: -0.05em;
+}
+.lb-eyebrow {
+    color: #a7eac5;
+    letter-spacing: 0.13em;
+}
+.lb-dashboard-hero,
+.lb-food-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 120px;
+    padding: 20px 24px;
+    background: linear-gradient(110deg, #253b31, #30463a 55%, #3b4936);
+    border: 1px solid #a7eac52b;
+    border-radius: 23px;
+}
+.lb-dashboard-hero::before,
+.lb-food-hero::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 330px;
+    height: 330px;
+    border-radius: 50%;
+    border: 1px solid #c0efcb1f;
+    box-shadow:
+        0 0 0 30px #c0efcb0b,
+        0 0 0 60px #c0efcb08;
+    right: -100px;
+    top: -194px;
+}
+.lb-dashboard-hero h1,
+.lb-food-hero h1 {
+    font-size: clamp(26px, 3.2vw, 43px);
+    margin: 4px 0;
+}
+.lb-dashboard-hero p:not(.lb-eyebrow),
+.lb-food-hero p:not(.lb-eyebrow) {
+    color: #c1d1c5;
+    font-size: 14px;
+}
+.lb-food-hero {
+    background: linear-gradient(110deg, #314332, #3c4933 65%, #564c34);
+}
+.lb-food-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.lb-food-tab {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    min-height: 70px;
+    padding: 10px 12px;
+    background: #1c2823;
+    border: 1px solid #b6d2be20;
+    border-radius: 15px;
+    color: #b8c5bd;
+}
+.lb-food-tab.active {
+    background: #344a3c;
+    border-color: #a7eac5a0;
+    box-shadow: inset 0 -3px 0 #a7eac5;
+    color: #e6f7e9;
+}
+.lb-food-tab strong,
+.lb-food-tab small {
+    display: block;
+}
+.lb-food-tab strong {
+    font-size: 14px;
+    line-height: 1.2;
+}
+.lb-food-tab small {
+    font-size: 11px;
+    opacity: 0.75;
+    margin-top: 4px;
+}
+.lb-food-tab-icon {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 35px;
+    height: 35px;
+    border-radius: 11px;
+    background: #a7eac514;
+    color: #a7eac5;
+}
+.lb-food-section {
+    animation: lb-page-enter 0.22s ease-out;
+}
+.lb-wishes-panel {
+    max-width: 900px;
+}
+.lb-wishes-empty {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+    padding: 22px;
+    border: 1px dashed #b6d2be3f;
+    border-radius: 17px;
+    background: #a7eac508;
+    color: #d3ebd8;
+}
+.lb-wishes-empty svg {
+    color: #eca7aa;
+    flex-shrink: 0;
+}
+.lb-wishes-empty p {
+    font-size: 13px;
+    color: #a7b5af;
+    margin-top: 3px;
+}
+.lb-family-column,
+.lb-family-editor,
+.lb-family-group {
+    background: #18251f;
+    border-color: #b6d2be25;
+}
+.lb-family-choice,
+.lb-family-rules,
+.lb-family-base {
+    background: #28372e;
+    border-color: #b6d2be25;
+}
+.lb-family-choice.active,
+.lb-family-base.active {
+    background: #345342;
+    border-color: #a7eac5a0;
+}
+.lb-family-rule {
+    width: 43px;
+    height: 43px;
+}
+.lb-family-summary summary {
+    min-height: 44px;
+    align-content: center;
+    color: #b9e8ca;
+}
+.lb-family-summary:not([open]) > :not(summary) {
+    display: none;
+}
+.lb-family-layout {
+    grid-template-columns: minmax(160px, 0.9fr) minmax(0, 3fr);
+}
+.lb-family-summary {
+    grid-column: 2;
+}
+.lb-recipe-setup {
+    background: #22312a;
+    border: 1px solid #b6d2be22;
+}
+.lb-wish-exceptions {
+    margin-top: 10px;
+    display: grid;
+    gap: 8px;
+}
+.lb-wish-conflict {
+    padding: 12px;
+    background: #d6a64a16;
+    border: 1px solid #e6bc6450;
+    color: #ffe4a3;
+    border-radius: 13px;
+}
+.lb-exception-confirm {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: #775c282f;
+    border-color: #e6bc6450;
+    color: #ffe4a3;
+}
+.lb-exception-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #b9f4d0;
+    background: #72d49b20;
+    border: 1px solid #72d49b4f;
+    padding: 10px 12px;
+    border-radius: 12px;
+    min-height: 44px;
+}
+.lb-exception-form {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr auto;
+    gap: 8px;
+    align-items: end;
+    padding: 10px;
+    border-radius: 12px;
+    background: #17241d;
+}
+.lb-overlay {
+    background: #07100edb;
+}
+@media (min-width: 1400px) {
+    .lb-family-layout {
+        grid-template-columns: minmax(170px, 0.8fr) minmax(0, 2.4fr) minmax(
+                190px,
+                1fr
+            );
+    }
+    .lb-family-summary {
+        grid-column: auto;
+    }
+}
+@media (max-width: 900px) {
+    .lb-food-tab {
+        gap: 5px;
+        padding: 9px 7px;
+    }
+    .lb-food-tab-icon {
+        width: 28px;
+        height: 31px;
+    }
+    .lb-food-tab small {
+        font-size: 10px;
+    }
+}
+@media (max-width: 700px) {
+    .lb-food-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lb-family-layout {
+        grid-template-columns: 1fr;
+    }
+    .lb-family-summary {
+        grid-column: 1 !important;
+    }
+    .lb-exception-form {
+        grid-template-columns: 1fr;
+    }
+    .lb-dashboard-hero,
+    .lb-food-hero {
+        padding: 15px;
+    }
+}
+@media (max-height: 700px) and (min-width: 800px) {
+    .lb-dashboard-hero,
+    .lb-food-hero {
+        min-height: 100px;
+        padding: 14px 18px;
+    }
+    .lb-food-tab {
+        min-height: 60px;
+    }
+    .lb-sidebar .lb-nav {
+        min-height: 49px;
+    }
+    .lb-brand-block {
+        margin-bottom: 6px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lb-food-section {
+        animation: none;
+    }
+}

@@ -548,15 +548,15 @@ export default function HomeBoard() {
                 data-lb-scroll
                 {...sidebarScroll}
             >
-                <div className="mb-5 text-center">
+                <div className="lb-brand-block mb-4 text-center">
                     <div className="lb-brand mx-auto grid h-12 w-12 place-items-center rounded-2xl text-lg font-black">
-                        LB
+                        <Home size={25} strokeWidth={2.5} />
                     </div>
                     <p className="mt-2 text-xs font-bold tracking-widest text-slate-400">
                         LIFEBOARD
                     </p>
                 </div>
-                <nav className="flex flex-1 flex-col gap-2">
+                <nav className="flex flex-1 flex-col gap-1.5">
                     {pages.map((p) => (
                         <button
                             key={p.id}
@@ -594,18 +594,24 @@ export default function HomeBoard() {
                 >
                     {page === "home" && (
                         <>
-                            <div className="lb-page-heading mb-5">
+                            <div className="lb-page-heading lb-dashboard-hero mb-4">
                                 <div>
                                     <p className="lb-eyebrow">
                                         TON ESPACE PERSONNEL
                                     </p>
-                                    <h1>À la maison</h1>
-                                    <p>Un coup d’œil sur ton quotidien.</p>
+                                    <h1>Un quotidien à ton rythme.</h1>
+                                    <p>
+                                        Les repas, les courses et la maison.
+                                        Tout au même endroit.
+                                    </p>
                                 </div>
-                                <span className="lb-home-badge">
-                                    <Sparkles size={16} /> Ton rythme, tes
-                                    envies
-                                </span>
+                                <button
+                                    className="lb-primary flex items-center gap-2"
+                                    onClick={() => changePage("meals")}
+                                >
+                                    <Utensils size={18} /> Choisir un repas{" "}
+                                    <ArrowRight size={17} />
+                                </button>
                             </div>
                             <div className="lb-home-stats mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
                                 {[
@@ -653,7 +659,7 @@ export default function HomeBoard() {
                                         <div className="text-3xl font-bold">
                                             {s.value}
                                         </div>
-                                        <div className="text-xs text-slate-400">
+                                        <div className="text-sm text-slate-300">
                                             {s.label}
                                         </div>
                                     </button>
@@ -820,7 +826,7 @@ export default function HomeBoard() {
                     )}
                     {page === "meals" && (
                         <>
-                            <div className="lb-page-heading mb-5">
+                            <div className="lb-page-heading lb-section-hero lb-section-meals mb-4">
                                 <div>
                                     <p className="lb-eyebrow text-orange-300">
                                         À TABLE
@@ -932,7 +938,7 @@ export default function HomeBoard() {
                     )}
                     {page === "shopping" && (
                         <>
-                            <div className="lb-page-heading mb-5">
+                            <div className="lb-page-heading lb-section-hero lb-section-shopping mb-4">
                                 <div>
                                     <p className="lb-eyebrow">
                                         LISTE INTELLIGENTE
@@ -1131,7 +1137,7 @@ export default function HomeBoard() {
                     )}
                     {page === "house" && (
                         <>
-                            <div className="lb-page-heading mb-5">
+                            <div className="lb-page-heading lb-section-hero lb-section-house mb-4">
                                 <div>
                                     <p className="lb-eyebrow">
                                         ENTRETIEN & ROUTINES
@@ -1222,7 +1228,7 @@ export default function HomeBoard() {
                     )}
                     {page === "settings" && (
                         <>
-                            <div className="lb-page-heading mb-5">
+                            <div className="lb-page-heading lb-section-hero lb-section-settings mb-4">
                                 <div>
                                     <p className="lb-eyebrow">CONFIGURATION</p>
                                     <h1>Paramètres</h1>

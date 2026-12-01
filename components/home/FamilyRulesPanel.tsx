@@ -97,7 +97,9 @@ export default function FamilyRulesPanel({
     const [selected, setSelected] = useState(exclusions[0]?.name ?? "");
     const previousFamilies = useRef(exclusions.map((e) => e.name));
     useEffect(() => {
-        const added = exclusions.find((e) => !previousFamilies.current.includes(e.name));
+        const added = exclusions.find(
+            (e) => !previousFamilies.current.includes(e.name),
+        );
         previousFamilies.current = exclusions.map((e) => e.name);
         if (added) setSelected(added.name);
     }, [exclusions]);
@@ -694,8 +696,10 @@ export default function FamilyRulesPanel({
                                 </>
                             )}
                         </div>
-                        <aside className="lb-family-column space-y-3">
-                            <p className="lb-eyebrow">RÉSUMÉ EN DIRECT</p>
+                        <details className="lb-family-column lb-family-summary space-y-3">
+                            <summary className="font-bold cursor-pointer">
+                                Résumé des règles · {family}
+                            </summary>
                             <h3 className="text-xl font-bold">{family}</h3>
                             {!legacy ? (
                                 <>
@@ -799,7 +803,7 @@ export default function FamilyRulesPanel({
                                         .join("\n\n")}
                                 </pre>
                             )}
-                        </aside>
+                        </details>
                     </>
                 ) : (
                     <div className="lb-family-editor">

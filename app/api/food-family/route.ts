@@ -8,7 +8,13 @@ export async function GET(req: NextRequest) {
             { error: "Famille invalide." },
             { status: 400 },
         );
-    return NextResponse.json(await getFoodFamily(family), {
-        headers: { "Cache-Control": "no-store" },
-    });
+    return NextResponse.json(
+        await getFoodFamily(
+            family,
+            req.nextUrl.searchParams.get("quick") === "1",
+        ),
+        {
+            headers: { "Cache-Control": "no-store" },
+        },
+    );
 }

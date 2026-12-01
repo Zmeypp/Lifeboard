@@ -9,6 +9,9 @@ import {
     ChefHat,
     SlidersHorizontal,
     Search,
+    ShieldCheck,
+    ArrowRight,
+    Sparkles,
 } from "lucide-react";
 import {
     type FoodPreferences as Prefs,
@@ -21,6 +24,7 @@ import {
 } from "@/lib/foodPreferences";
 import useTouchScroll from "@/hooks/useTouchScroll";
 import FamilyRulesPanel from "./FamilyRulesPanel";
+import WishExceptions, { type WishCatalog } from "./WishExceptions";
 
 function SearchAdd({
     label,
@@ -273,6 +277,35 @@ export default function FoodPreferences({
     onGenerate: () => void;
 }) {
     const set = (patch: Partial<Prefs>) => onChange({ ...value, ...patch });
+    const [tab, setTab] = useState<
+        "wishes" | "rules" | "generation" | "equipment"
+    >("wishes");
+    const sections = [
+        {
+            id: "wishes",
+            label: "Mes envies",
+            detail: `${value.wishes.length} en attente`,
+            icon: Heart,
+        },
+        {
+            id: "rules",
+            label: "Exclusions",
+            detail: `${value.exclusions.length} familles`,
+            icon: ShieldCheck,
+        },
+        {
+            id: "generation",
+            label: "Recettes",
+            detail: `${value.count} plats · ${value.budget} €`,
+            icon: SlidersHorizontal,
+        },
+        {
+            id: "equipment",
+            label: "Ma cuisine",
+            detail: `${value.equipment.length} équipements`,
+            icon: ChefHat,
+        },
+    ] as const;
     useEffect(() => {
         void fetch("/api/food-catalog?kind=ingredient&q=", {
             cache: "no-store",
@@ -287,252 +320,302 @@ export default function FoodPreferences({
     }
     return (
         <>
-            <div className="lb-page-heading mb-5">
+            <div className="lb-page-heading lb-food-hero mb-4">
                 <div>
-                    <p className="lb-eyebrow">CUISINE PERSONNALISÉE</p>
-                    <h1>Préférences alimentaires</h1>
+                    <p className="lb-eyebrow">
+                        À TABLE · TON ASSISTANT CUISINE
+                    </p>
+                    <h1>À ton goût.</h1>
                     <p>
-                        Ton assistant cuisine adapte les recettes à tes goûts,
-                        ton budget et tes équipements.
+                        Tes envies, tes règles, ta cuisine. LifeBoard s’adapte à
+                        toi.
                     </p>
                 </div>
-                <button className="lb-primary" onClick={onGenerate}>
-                    Retour à la cuisine
+                <button
+                    className="lb-primary flex items-center gap-2"
+                    onClick={onGenerate}
+                >
+                    <Sparkles size={18} /> Aller à la cuisine{" "}
+                    <ArrowRight size={17} />
                 </button>
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-                <section className="lb-panel space-y-3">
-                    <h2 className="flex items-center gap-2 text-xl font-bold">
-                        <SlidersHorizontal size={22} /> Paramètres de génération
-                    </h2>
-                    <div className="grid grid-cols-2 gap-3">
-                        {(
-                            [
-                                {
-                                    key: "budget",
-                                    label: "Budget total (€)",
-                                    min: 1,
-                                    max: 1000,
-                                },
-                                {
-                                    key: "count",
-                                    label: "Nombre de recettes",
-                                    min: 1,
-                                    max: 14,
-                                },
-                                {
-                                    key: "portions",
-                                    label: "Portions par défaut",
-                                    min: 1,
-                                    max: 12,
-                                },
-                                {
-                                    key: "maxMinutes",
-                                    label: "Temps maximal (min)",
-                                    min: 5,
-                                    max: 240,
-                                },
-                            ] as const
-                        ).map((f) => (
-                            <label
-                                key={f.key}
-                                className="text-sm text-slate-400"
-                            >
-                                {f.label}
-                                <input
-                                    className="input mt-1"
-                                    type="number"
-                                    min={f.min}
-                                    max={f.max}
-                                    value={value[f.key]}
-                                    onChange={(e) => {
-                                        const n = Number(e.target.value);
-                                        if (
-                                            Number.isInteger(n) &&
-                                            n >= f.min &&
-                                            n <= f.max
-                                        )
-                                            set({ [f.key]: n });
-                                    }}
-                                />
-                            </label>
-                        ))}
-                    </div>
-                    <label className="text-sm text-slate-400 block">
-                        Difficulté
-                        <select
-                            className="lb-select mt-1 w-full"
-                            value={value.difficulty}
-                            onChange={(e) =>
-                                set({
-                                    difficulty: e.target
-                                        .value as Prefs["difficulty"],
-                                })
-                            }
-                        >
-                            <option value="easy">Facile</option>
-                            <option value="medium">Intermédiaire</option>
-                            <option value="hard">Avancée</option>
-                        </select>
-                    </label>
-                    <label className="flex gap-2 items-center">
-                        <input
-                            type="checkbox"
-                            checked={value.meatRequired}
-                            onChange={(e) =>
-                                set({ meatRequired: e.target.checked })
-                            }
-                        />{" "}
-                        Viande obligatoire dans chaque plat
-                    </label>
-                    <p className="text-xs text-slate-400">
-                        Les portions peuvent être ajustées individuellement
-                        avant chaque génération. Les recettes restent sans jour
-                        imposé.
-                    </p>
-                </section>
-                <section className="lb-panel space-y-3">
-                    <h2 className="flex items-center gap-2 text-xl font-bold">
-                        <Heart size={22} className="text-rose-300" /> Mes envies
-                    </h2>
-                    <p className="text-sm text-slate-400">
-                        Pour ta prochaine sélection, par exemple des crêpes
-                        salées. Tu pourras choisir à quelle recette et combien
-                        de portions.
-                    </p>
-                    <SearchAdd
-                        label="Une envie de plat…"
-                        kind="dish"
-                        options={wishSuggestions}
-                        existing={value.wishes}
-                        onAdd={(s) => set({ wishes: [...value.wishes, s] })}
-                    />
-                    <div className="flex flex-wrap gap-2">
-                        {value.wishes.map((s) => (
-                            <button
-                                className="lb-secondary flex items-center gap-2"
-                                key={s}
-                                onClick={() =>
+            <nav className="lb-food-tabs" aria-label="Préférences alimentaires">
+                {sections.map((s) => (
+                    <button
+                        key={s.id}
+                        aria-pressed={tab === s.id}
+                        className={`lb-food-tab ${tab === s.id ? "active" : ""}`}
+                        onClick={() => setTab(s.id)}
+                    >
+                        <span className="lb-food-tab-icon">
+                            <s.icon size={22} />
+                        </span>
+                        <span className="min-w-0 text-left">
+                            <strong>{s.label}</strong>
+                            <small>{s.detail}</small>
+                        </span>
+                    </button>
+                ))}
+            </nav>
+            <div className="lb-food-section" key={tab}>
+                {tab === "generation" && (
+                    <section className="lb-panel space-y-3">
+                        <h2 className="flex items-center gap-2 text-xl font-bold">
+                            <SlidersHorizontal size={22} /> Paramètres de
+                            génération
+                        </h2>
+                        <div className="grid grid-cols-2 gap-3">
+                            {(
+                                [
+                                    {
+                                        key: "budget",
+                                        label: "Budget total (€)",
+                                        min: 1,
+                                        max: 1000,
+                                    },
+                                    {
+                                        key: "count",
+                                        label: "Nombre de recettes",
+                                        min: 1,
+                                        max: 14,
+                                    },
+                                    {
+                                        key: "portions",
+                                        label: "Portions par défaut",
+                                        min: 1,
+                                        max: 12,
+                                    },
+                                    {
+                                        key: "maxMinutes",
+                                        label: "Temps maximal (min)",
+                                        min: 5,
+                                        max: 240,
+                                    },
+                                ] as const
+                            ).map((f) => (
+                                <label
+                                    key={f.key}
+                                    className="text-sm text-slate-400"
+                                >
+                                    {f.label}
+                                    <input
+                                        className="input mt-1"
+                                        type="number"
+                                        min={f.min}
+                                        max={f.max}
+                                        value={value[f.key]}
+                                        onChange={(e) => {
+                                            const n = Number(e.target.value);
+                                            if (
+                                                Number.isInteger(n) &&
+                                                n >= f.min &&
+                                                n <= f.max
+                                            )
+                                                set({ [f.key]: n });
+                                        }}
+                                    />
+                                </label>
+                            ))}
+                        </div>
+                        <label className="text-sm text-slate-400 block">
+                            Difficulté
+                            <select
+                                className="lb-select mt-1 w-full"
+                                value={value.difficulty}
+                                onChange={(e) =>
                                     set({
-                                        wishes: value.wishes.filter(
-                                            (x) => x !== s,
-                                        ),
+                                        difficulty: e.target
+                                            .value as Prefs["difficulty"],
                                     })
                                 }
                             >
-                                {s}
-                                <X size={15} />
-                            </button>
-                        ))}
-                    </div>
-                    <p className="text-xs text-slate-400">
-                        Les envies utilisées sont retirées après une génération
-                        réussie. Les autres restent en attente.
-                    </p>
-                </section>
-                <FamilyRulesPanel
-                    exclusions={value.exclusions}
-                    onChange={(exclusions) => set({ exclusions })}
-                    addControl={
+                                <option value="easy">Facile</option>
+                                <option value="medium">Intermédiaire</option>
+                                <option value="hard">Avancée</option>
+                            </select>
+                        </label>
+                        <label className="flex gap-2 items-center">
+                            <input
+                                type="checkbox"
+                                checked={value.meatRequired}
+                                onChange={(e) =>
+                                    set({ meatRequired: e.target.checked })
+                                }
+                            />{" "}
+                            Viande obligatoire dans chaque plat
+                        </label>
+                        <p className="text-xs text-slate-400">
+                            Les portions peuvent être ajustées individuellement
+                            avant chaque génération. Les recettes restent sans
+                            jour imposé.
+                        </p>
+                    </section>
+                )}
+                {tab === "wishes" && (
+                    <section className="lb-panel lb-wishes-panel space-y-4">
+                        <h2 className="flex items-center gap-2 text-xl font-bold">
+                            <Heart size={22} className="text-rose-300" /> Mes
+                            envies
+                        </h2>
+                        <p className="text-sm text-slate-400">
+                            Pour ta prochaine sélection, par exemple des crêpes
+                            salées. Tu pourras choisir à quelle recette et
+                            combien de portions.
+                        </p>
                         <SearchAdd
-                            label="Ajouter une famille"
-                            options={ingredientSuggestions}
-                            existing={value.exclusions.map((e) => e.name)}
-                            onAdd={(name) =>
-                                set({
-                                    exclusions: [
-                                        ...value.exclusions,
-                                        {
-                                            name,
-                                            mode: "family",
-                                            exceptions: [],
-                                            maximum: 1,
-                                            familyRules: {
-                                                base: "deny",
-                                                groups: {},
-                                                products: [],
+                            label="Une envie de plat…"
+                            kind="dish"
+                            options={wishSuggestions}
+                            existing={value.wishes}
+                            onAdd={(s) => set({ wishes: [...value.wishes, s] })}
+                        />
+                        <div className="flex flex-wrap gap-2">
+                            {value.wishes.map((s) => (
+                                <button
+                                    className="lb-secondary flex items-center gap-2"
+                                    key={s}
+                                    onClick={() =>
+                                        set({
+                                            wishes: value.wishes.filter(
+                                                (x) => x !== s,
+                                            ),
+                                        })
+                                    }
+                                >
+                                    {s}
+                                    <X size={15} />
+                                </button>
+                            ))}
+                        </div>
+                        {!value.wishes.length && (
+                            <div className="lb-wishes-empty">
+                                <Heart size={30} />
+                                <div>
+                                    <strong>
+                                        Qu’est-ce qui te ferait plaisir ?
+                                    </strong>
+                                    <p>
+                                        Ajoute une envie : elle sera disponible
+                                        à la prochaine génération.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                        <p className="text-xs text-slate-400">
+                            Les envies utilisées sont retirées après une
+                            génération réussie. Les autres restent en attente.
+                        </p>
+                    </section>
+                )}
+                {tab === "rules" && (
+                    <FamilyRulesPanel
+                        exclusions={value.exclusions}
+                        onChange={(exclusions) => set({ exclusions })}
+                        addControl={
+                            <SearchAdd
+                                label="Ajouter une famille"
+                                options={ingredientSuggestions}
+                                existing={value.exclusions.map((e) => e.name)}
+                                onAdd={(name) =>
+                                    set({
+                                        exclusions: [
+                                            ...value.exclusions,
+                                            {
+                                                name,
+                                                mode: "family",
+                                                exceptions: [],
+                                                maximum: 1,
+                                                familyRules: {
+                                                    base: "deny",
+                                                    groups: {},
+                                                    products: [],
+                                                },
                                             },
-                                        },
-                                    ],
-                                })
+                                        ],
+                                    })
+                                }
+                            />
+                        }
+                        addProduct={(family, existing, onAdd) => (
+                            <SearchAdd
+                                label={`Ajouter un produit pour ${family}`}
+                                kind="exception"
+                                family={family}
+                                existing={existing}
+                                onAdd={onAdd}
+                            />
+                        )}
+                    />
+                )}
+                {tab === "equipment" && (
+                    <section className="lb-panel space-y-3">
+                        <h2 className="flex items-center gap-2 text-xl font-bold">
+                            <ChefHat size={22} /> Équipements disponibles
+                        </h2>
+                        <p className="text-sm text-slate-400">
+                            Coche uniquement ce que tu possèdes. Si rien n’est
+                            sélectionné, aucune restriction d’équipement n’est
+                            ajoutée.
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                            {equipmentOptions.map((e) => (
+                                <button
+                                    key={e}
+                                    aria-pressed={value.equipment.includes(e)}
+                                    className={`lb-secondary flex items-center gap-2 text-left ${value.equipment.includes(e) ? "!border-teal-400 !bg-teal-500/15" : ""}`}
+                                    onClick={() =>
+                                        set({
+                                            equipment: value.equipment.includes(
+                                                e,
+                                            )
+                                                ? value.equipment.filter(
+                                                      (x) => x !== e,
+                                                  )
+                                                : [...value.equipment, e],
+                                        })
+                                    }
+                                >
+                                    <span className="shrink-0 w-5 h-5 rounded border border-slate-400 grid place-items-center">
+                                        {value.equipment.includes(e) && (
+                                            <Check
+                                                size={16}
+                                                className="text-teal-300"
+                                            />
+                                        )}
+                                    </span>
+                                    <span className="text-sm">{e}</span>
+                                </button>
+                            ))}
+                        </div>
+                        <h3 className="font-bold mt-4">Aliments préférés</h3>
+                        <SearchAdd
+                            label="Un aliment préféré…"
+                            options={ingredientSuggestions}
+                            existing={value.favorites}
+                            onAdd={(s) =>
+                                set({ favorites: [...value.favorites, s] })
                             }
                         />
-                    }
-                    addProduct={(family, existing, onAdd) => (
-                        <SearchAdd
-                            label={`Ajouter un produit pour ${family}`}
-                            kind="exception"
-                            family={family}
-                            existing={existing}
-                            onAdd={onAdd}
-                        />
-                    )}
-                />
-                <section className="lb-panel space-y-3">
-                    <h2 className="flex items-center gap-2 text-xl font-bold">
-                        <ChefHat size={22} /> Équipements disponibles
-                    </h2>
-                    <p className="text-sm text-slate-400">
-                        Coche uniquement ce que tu possèdes. Si rien n’est
-                        sélectionné, aucune restriction d’équipement n’est
-                        ajoutée.
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                        {equipmentOptions.map((e) => (
-                            <button
-                                key={e}
-                                aria-pressed={value.equipment.includes(e)}
-                                className={`lb-secondary flex items-center gap-2 text-left ${value.equipment.includes(e) ? "!border-teal-400 !bg-teal-500/15" : ""}`}
-                                onClick={() =>
-                                    set({
-                                        equipment: value.equipment.includes(e)
-                                            ? value.equipment.filter(
-                                                  (x) => x !== e,
-                                              )
-                                            : [...value.equipment, e],
-                                    })
-                                }
-                            >
-                                <span className="shrink-0 w-5 h-5 rounded border border-slate-400 grid place-items-center">
-                                    {value.equipment.includes(e) && (
-                                        <Check
-                                            size={16}
-                                            className="text-teal-300"
-                                        />
-                                    )}
-                                </span>
-                                <span className="text-sm">{e}</span>
-                            </button>
-                        ))}
-                    </div>
-                    <h3 className="font-bold mt-4">Aliments préférés</h3>
-                    <SearchAdd
-                        label="Un aliment préféré…"
-                        options={ingredientSuggestions}
-                        existing={value.favorites}
-                        onAdd={(s) =>
-                            set({ favorites: [...value.favorites, s] })
-                        }
-                    />
-                    <div className="flex flex-wrap gap-2">
-                        {value.favorites.map((s) => (
-                            <button
-                                key={s}
-                                className="lb-secondary flex gap-2 items-center"
-                                onClick={() =>
-                                    set({
-                                        favorites: value.favorites.filter(
-                                            (x) => x !== s,
-                                        ),
-                                    })
-                                }
-                            >
-                                {s}
-                                <X size={15} />
-                            </button>
-                        ))}
-                    </div>
-                </section>
+                        <div className="flex flex-wrap gap-2">
+                            {value.favorites.map((s) => (
+                                <button
+                                    key={s}
+                                    className="lb-secondary flex gap-2 items-center"
+                                    onClick={() =>
+                                        set({
+                                            favorites: value.favorites.filter(
+                                                (x) => x !== s,
+                                            ),
+                                        })
+                                    }
+                                >
+                                    {s}
+                                    <X size={15} />
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+                )}
             </div>
         </>
     );
@@ -548,9 +631,50 @@ export function GenerationSetup({
     onConfirm: (slots: RecipeSlot[]) => void;
 }) {
     const [slots, setSlots] = useState(() => defaultSlots(preferences));
+    const [catalog, setCatalog] = useState<WishCatalog>({});
+    const [loadingCatalog, setLoadingCatalog] = useState(false);
+    const hasWish = slots.some((s) => s.wish);
+    useEffect(() => {
+        if (!hasWish || !preferences.exclusions.length) return;
+        const controller = new AbortController();
+        setLoadingCatalog(true);
+        Promise.all(
+            preferences.exclusions.map(async (e) => {
+                try {
+                    const r = await fetch(
+                        `/api/food-family?quick=1&family=${encodeURIComponent(e.name)}`,
+                        { signal: controller.signal },
+                    );
+                    if (!r.ok) return [e.name, []] as const;
+                    const data = await r.json();
+                    return [e.name, data.groups ?? []] as const;
+                } catch {
+                    return [e.name, []] as const;
+                }
+            }),
+        ).then((entries) => {
+            if (!controller.signal.aborted) {
+                setCatalog(Object.fromEntries(entries));
+                setLoadingCatalog(false);
+            }
+        });
+        return () => controller.abort();
+    }, [hasWish, preferences.exclusions]);
     const scroll = useTouchScroll();
     function edit(i: number, patch: Partial<RecipeSlot>) {
-        setSlots((s) => s.map((v, j) => (i === j ? { ...v, ...patch } : v)));
+        setSlots((s) =>
+            s.map((v, j) =>
+                i === j
+                    ? {
+                          ...v,
+                          ...patch,
+                          ...(patch.wish !== undefined && patch.wish !== v.wish
+                              ? { temporaryExceptions: [] }
+                              : {}),
+                      }
+                    : v,
+            ),
+        );
     }
     return (
         <div className="lb-overlay">
@@ -589,54 +713,68 @@ export function GenerationSetup({
                         éventuellement une envie.
                     </p>
                     {slots.map((s, i) => (
-                        <div
-                            className="rounded-xl bg-white/5 p-3 flex flex-wrap items-center gap-3"
-                            key={i}
-                        >
-                            <strong className="min-w-24">
-                                Recette {i + 1}
-                            </strong>
-                            <label className="flex items-center gap-2 text-sm">
-                                Portions
+                        <div className="lb-recipe-setup rounded-xl p-3" key={i}>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <strong className="min-w-24">
+                                    Recette {i + 1}
+                                </strong>
+                                <label className="flex items-center gap-2 text-sm">
+                                    Portions
+                                    <select
+                                        aria-label={`Portions recette ${i + 1}`}
+                                        className="lb-select"
+                                        value={s.portions}
+                                        onChange={(e) =>
+                                            edit(i, {
+                                                portions: Number(
+                                                    e.target.value,
+                                                ),
+                                            })
+                                        }
+                                    >
+                                        {Array.from(
+                                            { length: 12 },
+                                            (_, n) => n + 1,
+                                        ).map((n) => (
+                                            <option key={n}>{n}</option>
+                                        ))}
+                                    </select>
+                                </label>
                                 <select
-                                    aria-label={`Portions recette ${i + 1}`}
-                                    className="lb-select"
-                                    value={s.portions}
+                                    aria-label={`Envie recette ${i + 1}`}
+                                    className="lb-select flex-1 min-w-40"
+                                    value={s.wish}
                                     onChange={(e) =>
-                                        edit(i, {
-                                            portions: Number(e.target.value),
-                                        })
+                                        edit(i, { wish: e.target.value })
                                     }
                                 >
-                                    {Array.from(
-                                        { length: 12 },
-                                        (_, n) => n + 1,
-                                    ).map((n) => (
-                                        <option key={n}>{n}</option>
+                                    <option value="">Idée libre de l’IA</option>
+                                    {preferences.wishes.map((w) => (
+                                        <option
+                                            key={w}
+                                            value={w}
+                                            disabled={slots.some(
+                                                (v, j) =>
+                                                    j !== i && v.wish === w,
+                                            )}
+                                        >
+                                            {w}
+                                        </option>
                                     ))}
                                 </select>
-                            </label>
-                            <select
-                                aria-label={`Envie recette ${i + 1}`}
-                                className="lb-select flex-1 min-w-40"
-                                value={s.wish}
-                                onChange={(e) =>
-                                    edit(i, { wish: e.target.value })
-                                }
-                            >
-                                <option value="">Idée libre de l’IA</option>
-                                {preferences.wishes.map((w) => (
-                                    <option
-                                        key={w}
-                                        value={w}
-                                        disabled={slots.some(
-                                            (v, j) => j !== i && v.wish === w,
-                                        )}
-                                    >
-                                        {w}
-                                    </option>
-                                ))}
-                            </select>
+                            </div>
+                            {s.wish && (
+                                <WishExceptions
+                                    wish={s.wish}
+                                    exclusions={preferences.exclusions}
+                                    catalog={catalog}
+                                    loading={loadingCatalog}
+                                    value={s.temporaryExceptions ?? []}
+                                    onChange={(temporaryExceptions) =>
+                                        edit(i, { temporaryExceptions })
+                                    }
+                                />
+                            )}
                         </div>
                     ))}
                     {preferences.wishes.length >
@@ -653,9 +791,12 @@ export function GenerationSetup({
                     </button>
                     <button
                         className="lb-primary flex-1"
+                        disabled={hasWish && loadingCatalog}
                         onClick={() => onConfirm(slots)}
                     >
-                        Générer {slots.length} recettes
+                        {hasWish && loadingCatalog
+                            ? "Vérification des envies…"
+                            : `Générer ${slots.length} recettes`}
                     </button>
                 </div>
             </section>

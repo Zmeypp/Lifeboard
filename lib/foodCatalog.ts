@@ -433,11 +433,30 @@ export function buildFamilyGroups(
         items: g.items.sort((a, b) => a.name.localeCompare(b.name, "fr")),
     }));
 }
-export async function getFoodFamily(family: string) {
-    const [ingredients, categories] = await Promise.all([
+export async function getFoodFamily(family: string, quick = false) {
+    const loading = Promise.all([
         loadSource("ingredients"),
         loadSource("categories"),
-    ]);
+    ] as const);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const [ingredients, categories] = quick
+        ? await Promise.race([
+              loading,
+              new Promise<[Snapshot | undefined, Snapshot | undefined]>(
+                  (resolve) => {
+                      timer = setTimeout(
+                          () =>
+                              resolve([
+                                  states.ingredients.snapshot,
+                                  states.categories.snapshot,
+                              ]),
+                          4000,
+                      );
+                  },
+              ),
+          ])
+        : await loading;
+    if (timer) clearTimeout(timer);
     return {
         groups: buildFamilyGroups(
             ingredients?.entries ?? [],
