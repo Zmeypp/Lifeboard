@@ -1,7 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextResponse, NextRequest } from "next/server";
+import {
+    defaultFoodPreferences,
+    defaultSlots,
+    validPreferences,
+    validSlots,
+} from "@/lib/foodPreferences";
 import { spawn } from "child_process";
 import path from "path";
 import fs from "fs";
+import { randomUUID } from "node:crypto";
 
 let isRunning = false;
 
@@ -49,7 +56,27 @@ function resetAbandonedGenerationStatus() {
     }
 }
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+    let preferences = defaultFoodPreferences,
+        slots = defaultSlots(preferences);
+    try {
+        const raw = await request.text();
+        if (raw) {
+            const body = JSON.parse(raw);
+            if (
+                !validPreferences(body.preferences) ||
+                !validSlots(body.slots, body.preferences)
+            )
+                throw Error();
+            preferences = body.preferences;
+            slots = body.slots;
+        }
+    } catch {
+        return NextResponse.json(
+            { ok: false, message: "Préférences ou portions invalides." },
+            { status: 400 },
+        );
+    }
     if (isRunning) {
         return NextResponse.json(
             {
@@ -63,6 +90,7 @@ export async function POST() {
     }
 
     isRunning = true;
+    const selectionId = randomUUID();
 
     const scriptPath = path.join(
         process.cwd(),
@@ -71,9 +99,32 @@ export async function POST() {
     );
 
     try {
+        const status = {
+            isGenerating: true,
+            status: "running",
+            mealPlan: 0,
+            mealPlanMax: 1,
+            images: 0,
+            imagesMax: slots.length,
+            error: null,
+        };
+        fs.writeFileSync(
+            `${statusFilePath}.start`,
+            JSON.stringify(status),
+            "utf8",
+        );
+        fs.renameSync(`${statusFilePath}.start`, statusFilePath);
         const processPython = spawn("python3", [scriptPath], {
             cwd: process.cwd(),
             shell: false,
+            env: {
+                ...process.env,
+                LIFEBOARD_MEAL_CONFIG: JSON.stringify({
+                    preferences,
+                    slots,
+                    selectionId,
+                }),
+            },
             stdio: ["ignore", "pipe", "pipe"],
         });
 
@@ -87,6 +138,19 @@ export async function POST() {
 
         processPython.on("error", (error) => {
             console.error("[meal-generator-spawn-error]", error);
+            try {
+                fs.writeFileSync(
+                    `${statusFilePath}.start`,
+                    JSON.stringify({
+                        ...status,
+                        isGenerating: false,
+                        status: "error",
+                        error: "Impossible de démarrer la génération.",
+                    }),
+                    "utf8",
+                );
+                fs.renameSync(`${statusFilePath}.start`, statusFilePath);
+            } catch {}
 
             isRunning = false;
         });
@@ -109,6 +173,7 @@ export async function POST() {
             {
                 ok: true,
                 message: "Génération lancée.",
+                selectionId,
             },
             {
                 status: 202,

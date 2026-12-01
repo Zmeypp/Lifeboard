@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+from meal_config import CONFIG, COUNT, SLOTS, customize_prompt, validate_requested_plan
 
 client = genai.Client(api_key="AQ.Ab8RN6KH6UEZktI8x6R40Zh6Z1mEYSfse1joI_PnhryXk9yWJQ")
 
@@ -19,7 +20,7 @@ RETRYABLE_CODES = {429, 500, 503, 504}
 now = datetime.now(ZoneInfo("Europe/Paris"))
 
 week_start_date = now.date() - timedelta(days=now.weekday())
-week_end_date = week_start_date + timedelta(days=6)
+week_end_date = week_start_date + timedelta(days=COUNT-1)
 
 week_start = week_start_date.isoformat()
 week_end = week_end_date.isoformat()
@@ -196,6 +197,7 @@ prompt = (
     .replace("__WEEK_END__", week_end)
     .replace("__GENERATED_AT__", generated_at)
 )
+prompt = customize_prompt(prompt)
 
 print("Semaine générée :", week_start, "→", week_end)
 print("Date de génération :", generated_at)
@@ -282,6 +284,9 @@ try:
 
     # Convertit le texte en objet Python
     data = json.loads(result)
+    validate_requested_plan(data)
+    data["selection_id"] = CONFIG.get("selectionId")
+    data["requested_wishes"] = [slot["wish"] for slot in SLOTS if slot["wish"]]
 
     # Sauvegarde dans un fichier JSON
     output_file = Path("lifeboard_meal_plan.json")

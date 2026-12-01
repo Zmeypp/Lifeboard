@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import requests
+from meal_config import COUNT
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -65,7 +66,7 @@ def write_status(
         "mealPlan": meal_plan,
         "mealPlanMax": 1,
         "images": images,
-        "imagesMax": 7,
+        "imagesMax": COUNT,
         "error": None,
     }
 
@@ -611,11 +612,11 @@ def main():
 
     if (
         not isinstance(days, list)
-        or len(days) != 7
+        or len(days) != COUNT
     ):
         raise ValueError(
             "Le planning doit contenir "
-            "exactement 7 jours."
+            f"exactement {COUNT} recettes."
         )
 
     generated_count = 0
@@ -689,14 +690,14 @@ def main():
             + " | ".join(errors)
         )
 
-    if len(generated_images) != 7:
+    if len(generated_images) != COUNT:
         raise RuntimeError(
             f"Seulement {len(generated_images)} "
-            "images ont été générées sur 7."
+            f"images ont été générées sur {COUNT}."
         )
 
     print(
-        "Les 7 images ont été générées "
+        f"Les {COUNT} images ont été générées "
         "avec succès via Cloudflare Workers AI.",
         flush=True,
     )

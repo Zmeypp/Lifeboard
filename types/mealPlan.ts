@@ -1,4 +1,6 @@
 export type MealPlan = {
+    selection_id?: string | null;
+    requested_wishes?: string[];
     generated_at: string;
     week_start: string;
     week_end: string;

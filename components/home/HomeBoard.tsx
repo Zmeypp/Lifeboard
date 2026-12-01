@@ -20,6 +20,7 @@ import {
     Wind,
     X,
     RefreshCw,
+    SlidersHorizontal,
 } from "lucide-react";
 import TopBar from "@/components/layout/TopBar";
 import {
@@ -37,8 +38,15 @@ import {
 } from "@/components/weather/weatherIcons";
 import useWeatherForecast from "@/hooks/useWeatherForecast";
 import useTouchScroll from "@/hooks/useTouchScroll";
+import FoodPreferencesPage, { GenerationSetup } from "./FoodPreferences";
+import {
+    defaultFoodPreferences,
+    validPreferences,
+    type RecipeSlot,
+} from "@/lib/foodPreferences";
 
-type Page = "home" | "meals" | "shopping" | "house" | "weather" | "settings";
+type Page =
+    "home" | "meals" | "shopping" | "house" | "weather" | "settings" | "food";
 type Task = {
     id: string;
     name: string;
@@ -71,6 +79,7 @@ const pages = [
     { id: "shopping", label: "Courses", icon: ShoppingCart },
     { id: "house", label: "Maison", icon: ListChecks },
     { id: "weather", label: "Météo", icon: CloudSun },
+    { id: "food", label: "Alimentation", icon: SlidersHorizontal },
     { id: "settings", label: "Paramètres", icon: Settings },
 ] as const;
 const initial: HomeData = {
@@ -201,6 +210,8 @@ function FoodImage({ plan, meal }: { plan: MealPlan; meal: MealDay }) {
 export default function HomeBoard() {
     const [page, setPage] = useState<Page>("home");
     const [settings, setSettings] = useState(initialSettings);
+    const [food, setFood] = useState(defaultFoodPreferences);
+    const [setupOpen, setSetupOpen] = useState(false);
     const [data, setData] = useState(initial);
     const [ready, setReady] = useState(false);
     const [plan, setPlan] = useState<MealPlan | null>(null);
@@ -241,6 +252,12 @@ export default function HomeBoard() {
         } catch {
             /* retain defaults */
         }
+        try {
+            const saved = JSON.parse(
+                localStorage.getItem("lifeboard_food_preferences") || "null",
+            );
+            if (validPreferences(saved)) setFood(saved);
+        } catch {}
         setNow(Date.now());
         setReady(true);
         const timer = setInterval(() => setNow(Date.now()), 60000);
@@ -256,6 +273,26 @@ export default function HomeBoard() {
                 JSON.stringify(settings),
             );
     }, [settings, ready]);
+    useEffect(() => {
+        if (ready)
+            localStorage.setItem(
+                "lifeboard_food_preferences",
+                JSON.stringify(food),
+            );
+    }, [ready, food]);
+    useEffect(() => {
+        if (!ready || !plan?.selection_id || !plan.requested_wishes) return;
+        if (
+            localStorage.getItem("lifeboard_pending_wishes") !==
+            plan.selection_id
+        )
+            return;
+        localStorage.removeItem("lifeboard_pending_wishes");
+        setFood((p) => ({
+            ...p,
+            wishes: p.wishes.filter((w) => !plan.requested_wishes?.includes(w)),
+        }));
+    }, [ready, plan]);
     useEffect(() => {
         let cancelled = false;
         let lastStatus = "";
@@ -356,7 +393,7 @@ export default function HomeBoard() {
         }));
         setDetail(null);
     }
-    async function generate() {
+    async function generate(slots: RecipeSlot[]) {
         if (requesting || generation?.isGenerating) return;
         if (
             available.length &&
@@ -366,18 +403,28 @@ export default function HomeBoard() {
         )
             return;
         setRequesting(true);
+        setSetupOpen(false);
         setGenerationError("");
         try {
-            const res = await fetch("/api/meals/generate", { method: "POST" });
+            const res = await fetch("/api/meals/generate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ preferences: food, slots }),
+            });
             const result = await res.json();
             if (!res.ok)
                 throw new Error(result.message || "Génération impossible");
+            if (result.selectionId)
+                localStorage.setItem(
+                    "lifeboard_pending_wishes",
+                    result.selectionId,
+                );
             setGeneration({
                 isGenerating: true,
                 mealPlan: 0,
                 mealPlanMax: 1,
                 images: 0,
-                imagesMax: 7,
+                imagesMax: slots.length,
                 status: "running",
             });
         } catch (e) {
@@ -790,7 +837,7 @@ export default function HomeBoard() {
                                     disabled={
                                         requesting || generation?.isGenerating
                                     }
-                                    onClick={() => void generate()}
+                                    onClick={() => setSetupOpen(true)}
                                 >
                                     <RefreshCw size={18} /> Nouvelle sélection
                                 </button>
@@ -803,11 +850,15 @@ export default function HomeBoard() {
                                     <p className="text-slate-400">
                                         Recettes : {generation?.mealPlan ?? 0}/1
                                         · Images : {generation?.images ?? 0}/
-                                        {generation?.imagesMax ?? 7}
+                                        {generation?.imagesMax ?? food.count}
                                     </p>
                                     <progress
                                         className="mt-3 w-full accent-teal-400"
-                                        max={8}
+                                        max={
+                                            1 +
+                                            (generation?.imagesMax ??
+                                                food.count)
+                                        }
                                         value={
                                             (generation?.mealPlan ?? 0) +
                                             (generation?.images ?? 0)
@@ -827,6 +878,13 @@ export default function HomeBoard() {
                                 </p>
                             )}
                             <div className="mb-4 flex flex-wrap items-center gap-3">
+                                <button
+                                    className="lb-secondary flex items-center gap-2"
+                                    onClick={() => changePage("food")}
+                                >
+                                    <SlidersHorizontal size={17} /> Préférences
+                                    alimentaires
+                                </button>
                                 <span className="lb-counter-pill text-teal-300 font-bold">
                                     {available.length} recette(s) disponible(s)
                                 </span>
@@ -1154,6 +1212,13 @@ export default function HomeBoard() {
                             key={settings.weatherLocation?.id ?? "none"}
                         />
                     )}
+                    {page === "food" && (
+                        <FoodPreferencesPage
+                            value={food}
+                            onChange={setFood}
+                            onGenerate={() => changePage("meals")}
+                        />
+                    )}
                     {page === "settings" && (
                         <>
                             <div className="lb-page-heading mb-5">
@@ -1174,6 +1239,13 @@ export default function HomeBoard() {
                     )}
                 </div>
             </section>
+            {setupOpen && (
+                <GenerationSetup
+                    preferences={food}
+                    onClose={() => setSetupOpen(false)}
+                    onConfirm={(slots) => void generate(slots)}
+                />
+            )}
             {detail && plan && (
                 <div className="lb-overlay">
                     <section className="lb-panel flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden">

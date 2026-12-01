@@ -1,0 +1,653 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import {
+    Plus,
+    X,
+    Check,
+    Heart,
+    ChefHat,
+    SlidersHorizontal,
+    Search,
+} from "lucide-react";
+import {
+    type FoodPreferences as Prefs,
+    type Exclusion,
+    type RecipeSlot,
+    equipmentOptions,
+    ingredientSuggestions,
+    wishSuggestions,
+    defaultSlots,
+} from "@/lib/foodPreferences";
+import useTouchScroll from "@/hooks/useTouchScroll";
+
+function SearchAdd({
+    label,
+    options,
+    existing,
+    onAdd,
+}: {
+    label: string;
+    options: string[];
+    existing: string[];
+    onAdd: (s: string) => void;
+}) {
+    const [q, setQ] = useState("");
+    const [open, setOpen] = useState(false);
+    const [height, setHeight] = useState<number | null>(null);
+    const input = useRef<HTMLInputElement>(null);
+    const scroll = useTouchScroll();
+    useEffect(() => {
+        if (!open) return;
+        const v = window.visualViewport;
+        const resize = () => setHeight(v?.height ?? window.innerHeight);
+        resize();
+        input.current?.focus({ preventScroll: true });
+        v?.addEventListener("resize", resize);
+        window.addEventListener("resize", resize);
+        return () => {
+            v?.removeEventListener("resize", resize);
+            window.removeEventListener("resize", resize);
+        };
+    }, [open]);
+    const normalized = q.trim().toLowerCase();
+    const found = options
+        .filter(
+            (s) =>
+                s.toLowerCase().includes(normalized) &&
+                !existing.some((x) => x.toLowerCase() === s.toLowerCase()),
+        )
+        .slice(0, 8);
+    function add(s: string) {
+        if (
+            !s.trim() ||
+            existing.some((x) => x.toLowerCase() === s.trim().toLowerCase())
+        )
+            return;
+        onAdd(s.trim());
+        setQ("");
+        setOpen(false);
+    }
+    return (
+        <div className="space-y-2">
+            <button
+                type="button"
+                className="lb-secondary flex w-full items-center gap-2 text-left"
+                onClick={() => setOpen(true)}
+            >
+                <Search size={18} />
+                {label}
+            </button>
+            {open &&
+                createPortal(
+                    <div className="lb-city-overlay">
+                        <section
+                            className="lb-panel lb-city-dialog text-slate-100"
+                            style={
+                                height
+                                    ? { maxHeight: Math.max(160, height - 24) }
+                                    : undefined
+                            }
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label={label}
+                        >
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="font-bold">{label}</h3>
+                                <button
+                                    className="lb-icon"
+                                    aria-label="Fermer la recherche"
+                                    onClick={() => setOpen(false)}
+                                >
+                                    <X size={20} />
+                                </button>
+                            </div>
+                            <div className="flex gap-2 shrink-0">
+                                <input
+                                    ref={input}
+                                    className="input"
+                                    aria-label={label}
+                                    placeholder={label}
+                                    maxLength={100}
+                                    value={q}
+                                    onChange={(e) => setQ(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            add(q);
+                                        }
+                                    }}
+                                />
+                                <button
+                                    className="lb-primary shrink-0"
+                                    aria-label={`Ajouter ${label}`}
+                                    disabled={!q.trim()}
+                                    onClick={() => add(q)}
+                                >
+                                    <Plus size={20} />
+                                </button>
+                            </div>
+                            <div
+                                className="lb-city-results lb-scroll"
+                                data-lb-scroll
+                                {...scroll}
+                            >
+                                {found.map((s) => (
+                                    <button
+                                        className="lb-city-option justify-between text-sm"
+                                        key={s}
+                                        onClick={() => add(s)}
+                                    >
+                                        {s}{" "}
+                                        <Plus size={16} className="inline" />
+                                    </button>
+                                ))}
+                                {!found.length && (
+                                    <p className="p-3 text-sm text-slate-400">
+                                        Tu peux ajouter ton propre terme avec le
+                                        bouton +.
+                                    </p>
+                                )}
+                            </div>
+                        </section>
+                    </div>,
+                    document.body,
+                )}
+        </div>
+    );
+}
+const modes: {
+    value: Exclusion["mode"];
+    label: string;
+    description: string;
+}[] = [
+    {
+        value: "total",
+        label: "Exclusion totale",
+        description: "Toutes les formes et dérivés de cet aliment.",
+    },
+    {
+        value: "fresh",
+        label: "Éviter le produit brut",
+        description:
+            "Toutes les découpes et préparations à base de produit brut ; dérivés et charcuteries autorisés sauf mention contraire.",
+    },
+    {
+        value: "limit",
+        label: "Limiter",
+        description: "Nombre maximal de recettes contenant cet aliment.",
+    },
+    {
+        value: "except",
+        label: "Exclure sauf exceptions",
+        description:
+            "Toute la famille est exclue, sauf les produits explicitement autorisés.",
+    },
+    {
+        value: "avoid",
+        label: "Éviter si possible",
+        description: "Préférence souple, pas une interdiction.",
+    },
+];
+export default function FoodPreferences({
+    value,
+    onChange,
+    onGenerate,
+}: {
+    value: Prefs;
+    onChange: (p: Prefs) => void;
+    onGenerate: () => void;
+}) {
+    const set = (patch: Partial<Prefs>) => onChange({ ...value, ...patch });
+    function update(i: number, patch: Partial<Exclusion>) {
+        set({
+            exclusions: value.exclusions.map((e, j) =>
+                i === j ? { ...e, ...patch } : e,
+            ),
+        });
+    }
+    return (
+        <>
+            <div className="lb-page-heading mb-5">
+                <div>
+                    <p className="lb-eyebrow">CUISINE PERSONNALISÉE</p>
+                    <h1>Préférences alimentaires</h1>
+                    <p>
+                        Ton assistant cuisine adapte les recettes à tes goûts,
+                        ton budget et tes équipements.
+                    </p>
+                </div>
+                <button className="lb-primary" onClick={onGenerate}>
+                    Retour à la cuisine
+                </button>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+                <section className="lb-panel space-y-3">
+                    <h2 className="flex items-center gap-2 text-xl font-bold">
+                        <SlidersHorizontal size={22} /> Paramètres de génération
+                    </h2>
+                    <div className="grid grid-cols-2 gap-3">
+                        {(
+                            [
+                                {
+                                    key: "budget",
+                                    label: "Budget total (€)",
+                                    min: 1,
+                                    max: 1000,
+                                },
+                                {
+                                    key: "count",
+                                    label: "Nombre de recettes",
+                                    min: 1,
+                                    max: 14,
+                                },
+                                {
+                                    key: "portions",
+                                    label: "Portions par défaut",
+                                    min: 1,
+                                    max: 12,
+                                },
+                                {
+                                    key: "maxMinutes",
+                                    label: "Temps maximal (min)",
+                                    min: 5,
+                                    max: 240,
+                                },
+                            ] as const
+                        ).map((f) => (
+                            <label
+                                key={f.key}
+                                className="text-sm text-slate-400"
+                            >
+                                {f.label}
+                                <input
+                                    className="input mt-1"
+                                    type="number"
+                                    min={f.min}
+                                    max={f.max}
+                                    value={value[f.key]}
+                                    onChange={(e) => {
+                                        const n = Number(e.target.value);
+                                        if (
+                                            Number.isInteger(n) &&
+                                            n >= f.min &&
+                                            n <= f.max
+                                        )
+                                            set({ [f.key]: n });
+                                    }}
+                                />
+                            </label>
+                        ))}
+                    </div>
+                    <label className="text-sm text-slate-400 block">
+                        Difficulté
+                        <select
+                            className="lb-select mt-1 w-full"
+                            value={value.difficulty}
+                            onChange={(e) =>
+                                set({
+                                    difficulty: e.target
+                                        .value as Prefs["difficulty"],
+                                })
+                            }
+                        >
+                            <option value="easy">Facile</option>
+                            <option value="medium">Intermédiaire</option>
+                            <option value="hard">Avancée</option>
+                        </select>
+                    </label>
+                    <label className="flex gap-2 items-center">
+                        <input
+                            type="checkbox"
+                            checked={value.meatRequired}
+                            onChange={(e) =>
+                                set({ meatRequired: e.target.checked })
+                            }
+                        />{" "}
+                        Viande obligatoire dans chaque plat
+                    </label>
+                    <p className="text-xs text-slate-400">
+                        Les portions peuvent être ajustées individuellement
+                        avant chaque génération. Les recettes restent sans jour
+                        imposé.
+                    </p>
+                </section>
+                <section className="lb-panel space-y-3">
+                    <h2 className="flex items-center gap-2 text-xl font-bold">
+                        <Heart size={22} className="text-rose-300" /> Mes envies
+                    </h2>
+                    <p className="text-sm text-slate-400">
+                        Pour ta prochaine sélection, par exemple des crêpes
+                        salées. Tu pourras choisir à quelle recette et combien
+                        de portions.
+                    </p>
+                    <SearchAdd
+                        label="Une envie de plat…"
+                        options={wishSuggestions}
+                        existing={value.wishes}
+                        onAdd={(s) => set({ wishes: [...value.wishes, s] })}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                        {value.wishes.map((s) => (
+                            <button
+                                className="lb-secondary flex items-center gap-2"
+                                key={s}
+                                onClick={() =>
+                                    set({
+                                        wishes: value.wishes.filter(
+                                            (x) => x !== s,
+                                        ),
+                                    })
+                                }
+                            >
+                                {s}
+                                <X size={15} />
+                            </button>
+                        ))}
+                    </div>
+                    <p className="text-xs text-slate-400">
+                        Les envies utilisées sont retirées après une génération
+                        réussie. Les autres restent en attente.
+                    </p>
+                </section>
+                <section className="lb-panel space-y-3">
+                    <h2 className="text-xl font-bold">
+                        Aliments à exclure ou limiter
+                    </h2>
+                    <p className="text-sm text-slate-400">
+                        Ajoute une famille d’aliments : inutile de saisir chaque
+                        découpe.
+                    </p>
+                    <SearchAdd
+                        label="Un ingrédient…"
+                        options={ingredientSuggestions}
+                        existing={value.exclusions.map((e) => e.name)}
+                        onAdd={(name) =>
+                            set({
+                                exclusions: [
+                                    ...value.exclusions,
+                                    {
+                                        name,
+                                        mode: "total",
+                                        exceptions: "",
+                                        maximum: 1,
+                                    },
+                                ],
+                            })
+                        }
+                    />
+                    {value.exclusions.map((e, i) => (
+                        <div
+                            key={e.name}
+                            className="rounded-xl bg-white/5 p-3 space-y-2"
+                        >
+                            <div className="flex justify-between items-center">
+                                <strong>{e.name}</strong>
+                                <button
+                                    className="lb-icon"
+                                    aria-label={`Retirer ${e.name}`}
+                                    onClick={() =>
+                                        set({
+                                            exclusions: value.exclusions.filter(
+                                                (_, j) => j !== i,
+                                            ),
+                                        })
+                                    }
+                                >
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            <select
+                                className="lb-select w-full"
+                                aria-label={`Exclusion de ${e.name}`}
+                                value={e.mode}
+                                onChange={(v) =>
+                                    update(i, {
+                                        mode: v.target
+                                            .value as Exclusion["mode"],
+                                    })
+                                }
+                            >
+                                {modes.map((m) => (
+                                    <option key={m.value} value={m.value}>
+                                        {m.label}
+                                    </option>
+                                ))}
+                            </select>
+                            <p className="text-xs text-slate-400">
+                                {
+                                    modes.find((m) => m.value === e.mode)
+                                        ?.description
+                                }
+                            </p>
+                            {e.mode === "limit" && (
+                                <label className="text-sm">
+                                    Maximum de recettes
+                                    <input
+                                        type="number"
+                                        className="input"
+                                        min={0}
+                                        max={14}
+                                        value={e.maximum}
+                                        onChange={(x) => {
+                                            const n = Number(x.target.value);
+                                            if (
+                                                Number.isInteger(n) &&
+                                                n >= 0 &&
+                                                n <= 14
+                                            )
+                                                update(i, { maximum: n });
+                                        }}
+                                    />
+                                </label>
+                            )}
+                            {e.mode !== "total" && (
+                                <input
+                                    className="input"
+                                    placeholder="Exceptions autorisées (ex. jambon de poulet)"
+                                    maxLength={200}
+                                    value={e.exceptions}
+                                    onChange={(x) =>
+                                        update(i, {
+                                            exceptions: x.target.value,
+                                        })
+                                    }
+                                />
+                            )}
+                        </div>
+                    ))}
+                </section>
+                <section className="lb-panel space-y-3">
+                    <h2 className="flex items-center gap-2 text-xl font-bold">
+                        <ChefHat size={22} /> Équipements disponibles
+                    </h2>
+                    <p className="text-sm text-slate-400">
+                        Coche uniquement ce que tu possèdes. Si rien n’est
+                        sélectionné, aucune restriction d’équipement n’est
+                        ajoutée.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                        {equipmentOptions.map((e) => (
+                            <button
+                                key={e}
+                                aria-pressed={value.equipment.includes(e)}
+                                className={`lb-secondary flex items-center gap-2 text-left ${value.equipment.includes(e) ? "!border-teal-400 !bg-teal-500/15" : ""}`}
+                                onClick={() =>
+                                    set({
+                                        equipment: value.equipment.includes(e)
+                                            ? value.equipment.filter(
+                                                  (x) => x !== e,
+                                              )
+                                            : [...value.equipment, e],
+                                    })
+                                }
+                            >
+                                <span className="shrink-0 w-5 h-5 rounded border border-slate-400 grid place-items-center">
+                                    {value.equipment.includes(e) && (
+                                        <Check
+                                            size={16}
+                                            className="text-teal-300"
+                                        />
+                                    )}
+                                </span>
+                                <span className="text-sm">{e}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <h3 className="font-bold mt-4">Aliments préférés</h3>
+                    <SearchAdd
+                        label="Un aliment préféré…"
+                        options={ingredientSuggestions}
+                        existing={value.favorites}
+                        onAdd={(s) =>
+                            set({ favorites: [...value.favorites, s] })
+                        }
+                    />
+                    <div className="flex flex-wrap gap-2">
+                        {value.favorites.map((s) => (
+                            <button
+                                key={s}
+                                className="lb-secondary flex gap-2 items-center"
+                                onClick={() =>
+                                    set({
+                                        favorites: value.favorites.filter(
+                                            (x) => x !== s,
+                                        ),
+                                    })
+                                }
+                            >
+                                {s}
+                                <X size={15} />
+                            </button>
+                        ))}
+                    </div>
+                </section>
+            </div>
+        </>
+    );
+}
+
+export function GenerationSetup({
+    preferences,
+    onClose,
+    onConfirm,
+}: {
+    preferences: Prefs;
+    onClose: () => void;
+    onConfirm: (slots: RecipeSlot[]) => void;
+}) {
+    const [slots, setSlots] = useState(() => defaultSlots(preferences));
+    const scroll = useTouchScroll();
+    function edit(i: number, patch: Partial<RecipeSlot>) {
+        setSlots((s) => s.map((v, j) => (i === j ? { ...v, ...patch } : v)));
+    }
+    return (
+        <div className="lb-overlay">
+            <section
+                className="lb-panel flex flex-col max-h-[92dvh] w-full max-w-3xl overflow-hidden"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Configurer la sélection"
+            >
+                <div className="flex justify-between gap-3 mb-3">
+                    <div>
+                        <h2 className="text-2xl font-bold">
+                            Configurer ta sélection
+                        </h2>
+                        <p className="text-slate-400 text-sm">
+                            {preferences.count} recettes libres · budget{" "}
+                            {preferences.budget} € · sans jour attribué
+                        </p>
+                    </div>
+                    <button
+                        className="lb-icon"
+                        aria-label="Fermer"
+                        onClick={onClose}
+                    >
+                        <X />
+                    </button>
+                </div>
+                <div
+                    className="lb-scroll min-h-0 flex-1 overflow-y-auto space-y-2"
+                    data-lb-scroll
+                    {...scroll}
+                >
+                    <p className="text-sm text-teal-300">
+                        Choisis les portions de chaque recette. Pour un invité,
+                        mets 4 portions sur le plat souhaité et associe
+                        éventuellement une envie.
+                    </p>
+                    {slots.map((s, i) => (
+                        <div
+                            className="rounded-xl bg-white/5 p-3 flex flex-wrap items-center gap-3"
+                            key={i}
+                        >
+                            <strong className="min-w-24">
+                                Recette {i + 1}
+                            </strong>
+                            <label className="flex items-center gap-2 text-sm">
+                                Portions
+                                <select
+                                    aria-label={`Portions recette ${i + 1}`}
+                                    className="lb-select"
+                                    value={s.portions}
+                                    onChange={(e) =>
+                                        edit(i, {
+                                            portions: Number(e.target.value),
+                                        })
+                                    }
+                                >
+                                    {Array.from(
+                                        { length: 12 },
+                                        (_, n) => n + 1,
+                                    ).map((n) => (
+                                        <option key={n}>{n}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            <select
+                                aria-label={`Envie recette ${i + 1}`}
+                                className="lb-select flex-1 min-w-40"
+                                value={s.wish}
+                                onChange={(e) =>
+                                    edit(i, { wish: e.target.value })
+                                }
+                            >
+                                <option value="">Idée libre de l’IA</option>
+                                {preferences.wishes.map((w) => (
+                                    <option
+                                        key={w}
+                                        value={w}
+                                        disabled={slots.some(
+                                            (v, j) => j !== i && v.wish === w,
+                                        )}
+                                    >
+                                        {w}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    ))}
+                    {preferences.wishes.length >
+                        slots.filter((s) => s.wish).length && (
+                        <p className="text-xs text-amber-300">
+                            Les envies non associées ne seront pas demandées
+                            dans cette sélection.
+                        </p>
+                    )}
+                </div>
+                <div className="flex gap-3 mt-4">
+                    <button className="lb-secondary flex-1" onClick={onClose}>
+                        Annuler
+                    </button>
+                    <button
+                        className="lb-primary flex-1"
+                        onClick={() => onConfirm(slots)}
+                    >
+                        Générer {slots.length} recettes
+                    </button>
+                </div>
+            </section>
+        </div>
+    );
+}

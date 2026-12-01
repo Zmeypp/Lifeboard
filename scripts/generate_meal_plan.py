@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 from datetime import datetime, timezone
+from meal_config import COUNT, validate_requested_plan
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(
@@ -62,7 +63,7 @@ def write_status(
         "mealPlan": meal_plan,
         "mealPlanMax": 1,
         "images": images,
-        "imagesMax": 7,
+        "imagesMax": COUNT,
         "error": error,
         "updatedAt": datetime.now(
             timezone.utc
@@ -171,9 +172,9 @@ def validate_meal_plan(json_path: Path) -> dict:
             "Le champ days du planning est invalide."
         )
 
-    if len(days) != 7:
+    if len(days) != COUNT:
         raise ValueError(
-            f"Planning incomplet : {len(days)} jours sur 7."
+            f"Sélection incomplète : {len(days)} recettes sur {COUNT}."
         )
 
     for index, day in enumerate(days, start=1):
@@ -201,6 +202,7 @@ def validate_meal_plan(json_path: Path) -> dict:
             "La liste de courses est absente ou invalide."
         )
 
+    validate_requested_plan(meal_plan)
     return meal_plan
 
 
@@ -226,10 +228,10 @@ def get_generated_images() -> list[Path]:
 def validate_generated_images() -> list[Path]:
     images = get_generated_images()
 
-    if len(images) != 7:
+    if len(images) != COUNT:
         raise RuntimeError(
             f"Génération incomplète : "
-            f"{len(images)} image(s) sur 7."
+            f"{len(images)} image(s) sur {COUNT}."
         )
 
     for image in images:
@@ -369,7 +371,7 @@ try:
     write_status(
         is_generating=False,
         meal_plan=1,
-        images=7,
+        images=COUNT,
         status="success",
     )
 
