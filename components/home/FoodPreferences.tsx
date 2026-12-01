@@ -244,29 +244,29 @@ const modes: {
 }[] = [
     {
         value: "total",
-        label: tr("Exclusion totale"),
+        label: "Exclusion totale",
         description: "Toutes les formes et dérivés de cet aliment.",
     },
     {
         value: "fresh",
-        label: tr("Éviter le produit brut"),
+        label: "Éviter le produit brut",
         description:
             "Toutes les découpes et préparations à base de produit brut ; dérivés et charcuteries autorisés sauf mention contraire.",
     },
     {
         value: "limit",
-        label: tr("Limiter"),
+        label: "Limiter",
         description: "Nombre maximal de recettes contenant cet aliment.",
     },
     {
         value: "except",
-        label: tr("Exclure sauf exceptions"),
+        label: "Exclure sauf exceptions",
         description:
             "Toute la famille est exclue, sauf les produits explicitement autorisés.",
     },
     {
         value: "avoid",
-        label: tr("Éviter si possible"),
+        label: "Éviter si possible",
         description: "Préférence souple, pas une interdiction.",
     },
 ];
