@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { spawn } from "child_process";
 import path from "path";
 import fs from "fs";
+import os from "node:os";
 
 let isUpdating = false;
 
@@ -87,6 +88,35 @@ export async function POST(request: NextRequest) {
         );
     }
 
+    let bootId = "unknown";
+    try {
+        bootId = fs
+            .readFileSync("/proc/sys/kernel/random/boot_id", "utf8")
+            .trim();
+    } catch {}
+    const lock = path.join(os.homedir(), `lifeboard-system-${bootId}.lock`);
+    try {
+        fs.writeFileSync(lock, String(process.pid), {
+            flag: "wx",
+            mode: 0o600,
+        });
+    } catch {
+        return NextResponse.json(
+            {
+                message:
+                    "Une opération réseau ou système est déjà en cours. Attends sa fin avant de redémarrer.",
+            },
+            { status: 409 },
+        );
+    }
+    let released = false;
+    const release = () => {
+        if (released) return;
+        released = true;
+        try {
+            fs.unlinkSync(lock);
+        } catch {}
+    };
     isUpdating = true;
 
     try {
@@ -106,6 +136,7 @@ export async function POST(request: NextRequest) {
 
         updateProcess.once("error", (error) => {
             isUpdating = false;
+            release();
 
             console.error("[lifeboard-update-spawn-error]", error);
         });
@@ -119,6 +150,7 @@ export async function POST(request: NextRequest) {
             }
 
             isUpdating = false;
+            release();
         });
 
         updateProcess.unref();
@@ -140,6 +172,7 @@ export async function POST(request: NextRequest) {
         );
     } catch (error) {
         isUpdating = false;
+        release();
 
         console.error("[lifeboard-update-start-error]", error);
 

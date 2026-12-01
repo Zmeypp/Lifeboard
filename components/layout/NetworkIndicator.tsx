@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { NetworkStatus } from "@/lib/networkStatus";
 import useTouchScroll from "@/hooks/useTouchScroll";
+import NetworkControls from "./NetworkControls";
 
 const summary = {
     online: {
@@ -309,62 +310,77 @@ export default function NetworkIndicator() {
                                         </p>
                                     )}
                                 </div>
-                                <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-                                    <h3 className="flex items-center gap-2 font-bold">
-                                        <Settings2 size={19} /> Configuration
-                                        réseau
-                                    </h3>
-                                    <p className="mt-2 text-sm text-slate-400">
-                                        Ouvre l’éditeur natif du Raspberry Pi
-                                        pour gérer les profils Wi-Fi, Ethernet,
-                                        l’adresse IP et les DNS. Les paramètres
-                                        et mots de passe restent gérés par le
-                                        système.
-                                    </p>
-                                    <button
-                                        className="lb-primary mt-3 flex items-center gap-2"
-                                        disabled={
-                                            !local ||
-                                            !status?.editorAvailable ||
-                                            opening
-                                        }
-                                        onClick={() => void launchSettings()}
-                                    >
-                                        {opening ? (
-                                            <LoaderCircle
-                                                className="animate-spin"
-                                                size={18}
-                                            />
-                                        ) : (
-                                            <Settings2 size={18} />
-                                        )}{" "}
-                                        Ouvrir les réglages réseau
-                                    </button>
-                                    {!local && (
-                                        <p className="mt-2 text-xs text-slate-400">
-                                            Disponible depuis l’écran local du
-                                            Raspberry Pi.
+                                {local && (
+                                    <NetworkControls
+                                        onRefresh={() => void refresh(true)}
+                                    />
+                                )}
+                                {local && status?.editorAvailable && (
+                                    <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                                        <h3 className="flex items-center gap-2 font-bold">
+                                            <Settings2 size={19} />{" "}
+                                            Configuration réseau
+                                        </h3>
+                                        <p className="mt-2 text-sm text-slate-400">
+                                            Ouvre l’éditeur natif du Raspberry
+                                            Pi pour gérer les profils Wi-Fi,
+                                            Ethernet, l’adresse IP et les DNS.
+                                            Les paramètres et mots de passe
+                                            restent gérés par le système.
                                         </p>
-                                    )}
-                                    {local &&
-                                        status &&
-                                        !status.editorAvailable && (
-                                            <p className="mt-2 text-xs text-amber-300">
-                                                L’éditeur natif n’est pas
-                                                détecté dans cette session.
-                                                Utilise les réglages réseau du
-                                                bureau Raspberry Pi.
+                                        <button
+                                            className="lb-primary mt-3 flex items-center gap-2"
+                                            disabled={
+                                                !local ||
+                                                !status?.editorAvailable ||
+                                                opening
+                                            }
+                                            onClick={() =>
+                                                void launchSettings()
+                                            }
+                                        >
+                                            {opening ? (
+                                                <LoaderCircle
+                                                    className="animate-spin"
+                                                    size={18}
+                                                />
+                                            ) : (
+                                                <Settings2 size={18} />
+                                            )}{" "}
+                                            Ouvrir les réglages réseau
+                                        </button>
+                                        {!local && (
+                                            <p className="mt-2 text-xs text-slate-400">
+                                                Disponible depuis l’écran local
+                                                du Raspberry Pi.
                                             </p>
                                         )}
-                                    {message && (
-                                        <p
-                                            className={`mt-2 text-sm ${launchFailed ? "text-rose-300" : "text-emerald-300"}`}
-                                            role="status"
-                                        >
-                                            {message}
-                                        </p>
-                                    )}
-                                </div>
+                                        {local &&
+                                            status &&
+                                            !status.editorAvailable && (
+                                                <p className="mt-2 text-xs text-amber-300">
+                                                    L’éditeur natif n’est pas
+                                                    détecté dans cette session.
+                                                    Utilise les réglages réseau
+                                                    du bureau Raspberry Pi.
+                                                </p>
+                                            )}
+                                        {message && (
+                                            <p
+                                                className={`mt-2 text-sm ${launchFailed ? "text-rose-300" : "text-emerald-300"}`}
+                                                role="status"
+                                            >
+                                                {message}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                                {!local && (
+                                    <p className="text-sm text-slate-400">
+                                        Les réglages réseau sont disponibles sur
+                                        l’écran local du Raspberry Pi.
+                                    </p>
+                                )}
                             </div>
                             <div className="mt-4 flex shrink-0 items-center justify-between gap-3">
                                 <span className="text-xs text-slate-400">

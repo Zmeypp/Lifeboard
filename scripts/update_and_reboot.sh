@@ -42,6 +42,7 @@ data = {
     "message": os.environ["MESSAGE"],
     "error": os.environ["ERROR_MESSAGE"] or None,
     "updatedAt": datetime.now(timezone.utc).isoformat(),
+    "bootId": Path("/proc/sys/kernel/random/boot_id").read_text().strip() if Path("/proc/sys/kernel/random/boot_id").exists() else None,
 }
 
 temporary_file.write_text(
@@ -82,29 +83,8 @@ run_with_progress() {
     "$CURRENT_PROGRESS" \
     "$message"
 
-    # La commande est lancée en arrière-plan afin que
-    # le pourcentage puisse avancer pendant son exécution.
-    "$@" &
-
-    local command_pid=$!
-    local progress="$start_progress"
-
-    while kill -0 "$command_pid" 2>/dev/null; do
-        if [ "$progress" -lt $((end_progress - 1)) ]; then
-            progress=$((progress + 1))
-            CURRENT_PROGRESS="$progress"
-
-            write_status \
-            "running" \
-            "$CURRENT_PROGRESS" \
-            "$message"
-        fi
-
-        sleep 1
-    done
-
-    # Récupération du véritable code de sortie.
-    if ! wait "$command_pid"; then
+    # Un pourcentage estimé par étape, jamais un compteur artificiel.
+    if ! "$@"; then
         fail "$error_message"
     fi
 

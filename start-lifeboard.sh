@@ -122,6 +122,7 @@ data = {
 "message": "LifeBoard a redémarré avec succès.",
 "error": None,
 "updatedAt": datetime.now(timezone.utc).isoformat(),
+"bootId": Path("/proc/sys/kernel/random/boot_id").read_text().strip() if Path("/proc/sys/kernel/random/boot_id").exists() else None,
 }
 
 temporary_file.write_text(
@@ -284,6 +285,10 @@ echo "Python utilisé : $(command -v python)" \
 
 echo "Version Python : $(python --version 2>&1)" \
 >> "$LOG_DIR/startup.log"
+
+# Les réglages système sont réservés au navigateur local (port loopback).
+nohup "$NODE_BIN_DIR/node" "$LIFEBOARD_DIR/scripts/local-system.mjs" \
+>> "$LOG_DIR/local-system.log" 2>&1 &
 
 nohup "$NODE_BIN_DIR/npm" run start \
 >> "$LOG_DIR/lifeboard.log" 2>&1 &
