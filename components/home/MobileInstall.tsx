@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LanguageProvider";
+
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, Smartphone, X } from "lucide-react";
@@ -30,6 +32,7 @@ export async function resolveMobileDownloadUrl(
 }
 
 export default function MobileInstall() {
+    const { tr } = useI18n();
     const [open, setOpen] = useState(false);
     const [url, setUrl] = useState("");
     const [error, setError] = useState("");
@@ -51,7 +54,7 @@ export default function MobileInstall() {
                 if (active) setError(
                     e instanceof Error && e.name !== "AbortError"
                         ? e.message
-                        : "Adresse réseau indisponible. Vérifie la connexion du Raspberry Pi.",
+                        : tr("Adresse réseau indisponible. Vérifie la connexion du Raspberry Pi."),
                 );
             })
             .finally(() => clearTimeout(timeout));
@@ -74,15 +77,15 @@ export default function MobileInstall() {
                     <Smartphone size={22} />
                 </span>
                 <div>
-                    <p className="lb-eyebrow">APPLICATION ANDROID</p>
+                    <p className="lb-eyebrow">{tr("APPLICATION ANDROID")}</p>
                     <h2 className="text-xl font-bold">LifeBoard Mobile</h2>
                 </div>
             </div>
             <p className="text-sm text-slate-400">
-                Installe l’application sur un nouveau téléphone ou télécharge l’APK fourni avec cette version de LifeBoard pour la mettre à jour.
+                {tr("Installe l’application sur un nouveau téléphone ou télécharge l’APK fourni avec cette version de LifeBoard pour la mettre à jour.")}
             </p>
             <button type="button" className="lb-primary flex w-full items-center justify-center gap-2" onClick={() => {setUrl("");setError("");setOpen(true);}}>
-                <Download size={20}/> Installer ou mettre à jour
+                <Download size={20}/> {tr("Installer ou mettre à jour")}
             </button>
             {open && createPortal(
                 <div className="lb-overlay" onClick={(event) => {
@@ -90,14 +93,14 @@ export default function MobileInstall() {
                 }}>
                     <section
                         className="lb-panel lb-scroll w-full max-w-lg max-h-[92dvh] overflow-y-auto space-y-4"
-                        data-lb-scroll {...scroll} role="dialog" aria-modal="true" aria-label="Télécharger LifeBoard Mobile"
+                        data-lb-scroll {...scroll} role="dialog" aria-modal="true" aria-label={tr("Télécharger LifeBoard Mobile")}
                     >
                         <div className="flex items-start justify-between gap-3">
                             <div>
                                 <p className="lb-eyebrow">LIFEBOARD MOBILE</p>
-                                <h2 className="text-2xl font-bold">Télécharger l’application</h2>
+                                <h2 className="text-2xl font-bold">{tr("Télécharger l’application")}</h2>
                             </div>
-                            <button type="button" className="lb-icon" onClick={() => setOpen(false)} aria-label="Fermer">
+                            <button type="button" className="lb-icon" onClick={() => setOpen(false)} aria-label={tr("Fermer")}>
                                 <X size={24}/>
                             </button>
                         </div>
@@ -105,16 +108,16 @@ export default function MobileInstall() {
                             <div className="mx-auto w-fit rounded-2xl bg-white p-3">
                                 <QRCode value={url} size={180} level="M" style={{width: "min(180px, 55vw)", height: "auto"}} />
                             </div>
-                            <p className="text-sm text-slate-300 text-center">Scanne le QR code avec ton téléphone Android connecté au même réseau Wi-Fi. Le téléchargement de l’APK se lance depuis son navigateur.</p>
+                            <p className="text-sm text-slate-300 text-center">{tr("Scanne le QR code avec ton téléphone Android connecté au même réseau Wi-Fi. Le téléchargement de l’APK se lance depuis son navigateur.")}</p>
                             <div className="rounded-xl bg-white/5 p-3 text-xs break-all text-slate-300">{url}</div>
                             <a className="lb-secondary flex items-center justify-center gap-2" href={url} download="LifeBoard-Mobile.apk">
-                                <Download size={18}/> Télécharger l’APK directement
+                                <Download size={18}/> {tr("Télécharger l’APK directement")}
                             </a>
-                            <p className="text-xs text-slate-400">Pour une mise à jour, installe l’APK par-dessus l’application existante.</p>
+                            <p className="text-xs text-slate-400">{tr("Pour une mise à jour, installe l’APK par-dessus l’application existante.")}</p>
                         </> : error ? <>
                             <p className="text-sm text-rose-300" role="alert">{error}</p>
-                            <button className="lb-secondary w-full" onClick={() => setAttempt((n) => n + 1)}>Réessayer</button>
-                        </> : <p className="text-sm text-slate-400" role="status">Préparation du lien de téléchargement…</p>}
+                            <button className="lb-secondary w-full" onClick={() => setAttempt((n) => n + 1)}>{tr("Réessayer")}</button>
+                        </> : <p className="text-sm text-slate-400" role="status">{tr("Préparation du lien de téléchargement…")}</p>}
                     </section>
                 </div>, document.body)}
         </section>

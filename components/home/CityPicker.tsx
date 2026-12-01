@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LanguageProvider";
+
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, Search, X, Check, ChevronRight, Globe2 } from "lucide-react";
@@ -13,6 +15,7 @@ export default function CityPicker({
     location: WeatherLocation | null;
     onChange: (location: WeatherLocation | null) => void;
 }) {
+    const { tr } = useI18n();
     const [query, setQuery] = useState("");
     const [open, setOpen] = useState(false);
     const [results, setResults] = useState<WeatherLocation[]>([]);
@@ -44,14 +47,14 @@ export default function CityPicker({
                 );
                 const data = await res.json();
                 if (!res.ok)
-                    throw Error(data.error || "Recherche indisponible");
+                    throw Error(data.error || tr("Recherche indisponible"));
                 if (!cancelled) setResults(data.results ?? []);
             } catch (e) {
                 if (!cancelled && !controller.signal.aborted)
                     setError(
                         e instanceof Error
                             ? e.message
-                            : "Recherche indisponible",
+                            : tr("Recherche indisponible"),
                     );
             } finally {
                 if (!cancelled) setLoading(false);
@@ -96,15 +99,15 @@ export default function CityPicker({
                     {...scroll}
                     role="listbox"
                     id={listId}
-                    aria-label="Suggestions de villes"
+                    aria-label={tr("Suggestions de villes")}
                 >
                     {term.length < 2 ? (
                         <p className="p-3 text-sm text-slate-400">
-                            Tape au moins deux lettres, par exemple « Li ».
+                            {tr("Tape au moins deux lettres, par exemple « Li ».")}
                         </p>
                     ) : loading ? (
                         <p className="p-3 text-sm text-slate-300" role="status">
-                            Recherche des villes…
+                            {tr("Recherche des villes…")}
                         </p>
                     ) : error ? (
                         <div
@@ -116,13 +119,12 @@ export default function CityPicker({
                                 className="lb-secondary ml-2"
                                 onClick={() => setAttempt((a) => a + 1)}
                             >
-                                Réessayer
+                                {tr("Réessayer")}
                             </button>
                         </div>
                     ) : !results.length ? (
                         <p className="p-3 text-sm text-slate-400">
-                            Aucune ville trouvée. Essaie un nom plus précis ou
-                            ajoute le pays.
+                            {tr("Aucune ville trouvée. Essaie un nom plus précis ou ajoute le pays.")}
                         </p>
                     ) : (
                         results.map((city, i) => (
@@ -149,7 +151,7 @@ export default function CityPicker({
                                         )}
                                     </p>
                                     <p className="text-xs text-slate-400 break-words">
-                                        {locationSubtitle(city) || "Localité"}
+                                        {locationSubtitle(city) || tr("Localité")}
                                     </p>
                                 </div>
                                 <ChevronRight
@@ -178,10 +180,10 @@ export default function CityPicker({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onFocus={() => setOpen(true)}
-                    placeholder="Rechercher une ville ou un village…"
+                    placeholder={tr("Rechercher une ville ou un village…")}
                     autoComplete="off"
                     role="combobox"
-                    aria-label="Rechercher une ville ou un village"
+                    aria-label={tr("Rechercher une ville ou un village")}
                     aria-expanded="true"
                     aria-controls={listId}
                     aria-autocomplete="list"
@@ -215,7 +217,7 @@ export default function CityPicker({
                             setQuery("");
                             input.current?.focus();
                         }}
-                        aria-label="Effacer la recherche"
+                        aria-label={tr("Effacer la recherche")}
                     >
                         <X size={18} />
                     </button>
@@ -226,7 +228,7 @@ export default function CityPicker({
     return (
         <div className="space-y-2">
             <label className="block text-sm text-slate-400">
-                Ville pour la météo
+                {tr("Ville pour la météo")}
             </label>
             {location ? (
                 <div className="lb-city-card">
@@ -237,15 +239,15 @@ export default function CityPicker({
                         <p className="font-bold text-white">{location.name}</p>
                         <p className="text-xs text-slate-300">
                             {locationSubtitle(location) ||
-                                "Localisation enregistrée"}
+                                tr("Localisation enregistrée")}
                         </p>
                         <p className="mt-1 flex items-center gap-1 text-xs text-teal-300">
-                            <Check size={13} /> Ville sélectionnée
+                            <Check size={13} /> {tr("Ville sélectionnée")}
                         </p>
                     </div>
                     <button
                         className="lb-icon"
-                        aria-label="Retirer la ville"
+                        aria-label={tr("Retirer la ville")}
                         onClick={remove}
                     >
                         <X size={22} />
@@ -261,7 +263,7 @@ export default function CityPicker({
                             >
                                 <Search size={20} />
                                 <span className="flex-1">
-                                    {query || "Choisir une ville ou un village"}
+                                    {query || tr("Choisir une ville ou un village")}
                                 </span>
                                 <ChevronRight size={18} />
                             </button>
@@ -271,8 +273,7 @@ export default function CityPicker({
                 </>
             )}
             <p className="text-xs text-slate-400">
-                Les coordonnées sont récupérées automatiquement. Recherche
-                mondiale.
+                {tr("Les coordonnées sont récupérées automatiquement. Recherche mondiale.")}
             </p>
             {open &&
                 !location &&
@@ -287,7 +288,7 @@ export default function CityPicker({
                             }
                             role="dialog"
                             aria-modal="true"
-                            aria-label="Choisir une ville"
+                            aria-label={tr("Choisir une ville")}
                         >
                             <div className="flex shrink-0 items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
@@ -296,12 +297,12 @@ export default function CityPicker({
                                         className="text-teal-300"
                                     />
                                     <h2 className="font-bold">
-                                        Choisir une ville
+                                        {tr("Choisir une ville")}
                                     </h2>
                                 </div>
                                 <button
                                     className="lb-icon"
-                                    aria-label="Fermer la recherche"
+                                    aria-label={tr("Fermer la recherche")}
                                     onClick={() => setOpen(false)}
                                 >
                                     <X size={20} />
@@ -310,8 +311,7 @@ export default function CityPicker({
                             {searchField()}
                             {resultList()}
                             <p className="lb-city-credit text-[10px] text-slate-500">
-                                Données géographiques : OpenStreetMap / Photon,
-                                Open-Meteo.
+                                {tr("Données géographiques : OpenStreetMap / Photon, Open-Meteo.")}
                             </p>
                         </section>
                     </div>,

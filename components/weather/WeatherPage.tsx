@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LanguageProvider";
+
 import { useState } from "react";
 import {
     Droplets,
@@ -16,8 +18,8 @@ import type { HourForecast, WeatherData } from "@/lib/weather";
 import { getWeatherIcon, weatherLabel } from "./weatherIcons";
 
 const hour = (time: string) => time?.split("T")[1]?.slice(0, 5) ?? "—";
-const dateLabel = (date: string, long = false) =>
-    new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR", {
+const dateLabel = (date: string, long = false, locale = "fr-FR") =>
+    new Date(`${date}T12:00:00`).toLocaleDateString(locale, {
         weekday: long ? "long" : "short",
         day: "numeric",
         month: long ? "long" : undefined,
@@ -28,6 +30,7 @@ const percentage = (value: number) =>
     Number.isFinite(value) ? `${Math.round(value)} %` : "—";
 
 function TemperatureTrend({ hours }: { hours: HourForecast[] }) {
+    const { tr } = useI18n();
     const valid = hours.filter((h) => Number.isFinite(h.temperature));
     if (valid.length < 2) return null;
     const min = Math.min(...valid.map((h) => h.temperature));
@@ -40,10 +43,10 @@ function TemperatureTrend({ hours }: { hours: HourForecast[] }) {
     return (
         <div
             className="lb-weather-trend"
-            aria-label={`Températures de ${degrees(min)} à ${degrees(max)}`}
+            aria-label={tr("Températures de {min} à {max}", {min:degrees(min),max:degrees(max)})}
         >
             <div className="mb-1 flex justify-between text-xs text-slate-400">
-                <span>Évolution de la température</span>
+                <span>{tr("Évolution de la température")}</span>
                 <span>
                     {degrees(min)} / {degrees(max)}
                 </span>
@@ -53,7 +56,7 @@ function TemperatureTrend({ hours }: { hours: HourForecast[] }) {
                 preserveAspectRatio="none"
                 className="h-20 w-full"
                 role="img"
-                aria-label="Courbe des températures horaires"
+                aria-label={tr("Courbe des températures horaires")}
             >
                 <defs>
                     <linearGradient
@@ -111,27 +114,27 @@ export default function WeatherPage({
     retry: () => void;
     onChooseLocation?: () => void;
 }) {
+    const { tr, locale } = useI18n();
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
     if (!city)
         return (
             <>
                 <div className="lb-page-heading mb-5">
                     <div>
-                        <p className="lb-eyebrow">PRÉVISIONS LOCALES</p>
-                        <h1>Météo</h1>
+                        <p className="lb-eyebrow">{tr("PRÉVISIONS LOCALES")}</p>
+                        <h1>{tr("Météo")}</h1>
                     </div>
                 </div>
                 <div className="lb-panel lb-empty">
                     <MapPin size={54} className="text-teal-300" />
                     <h2 className="text-xl font-bold">
-                        Renseigne ta ville ou ton village
+                        {tr("Renseigne ta ville ou ton village")}
                     </h2>
                     <p>
-                        Choisis une localisation pour retrouver les prévisions
-                        locales.
+                        {tr("Choisis une localisation pour retrouver les prévisions locales.")}
                     </p>
                     <button className="lb-primary" onClick={onChooseLocation}>
-                        Choisir ma ville
+                        {tr("Choisir ma ville")}
                     </button>
                 </div>
             </>
@@ -141,8 +144,8 @@ export default function WeatherPage({
             <>
                 <div className="lb-page-heading">
                     <div>
-                        <p className="lb-eyebrow">PRÉVISIONS LOCALES</p>
-                        <h1>Météo</h1>
+                        <p className="lb-eyebrow">{tr("PRÉVISIONS LOCALES")}</p>
+                        <h1>{tr("Météo")}</h1>
                         <p>{city}</p>
                     </div>
                 </div>
@@ -150,17 +153,17 @@ export default function WeatherPage({
                     {getWeatherIcon(2, 52)}
                     <h2 className="text-xl font-bold">
                         {error
-                            ? "Météo momentanément indisponible"
-                            : "Chargement des prévisions…"}
+                            ? tr("Météo momentanément indisponible")
+                            : tr("Chargement des prévisions…")}
                     </h2>
                     <p>
                         {error
-                            ? "Une nouvelle tentative sera effectuée automatiquement."
-                            : "Récupération des prévisions de la semaine."}
+                            ? tr("Une nouvelle tentative sera effectuée automatiquement.")
+                            : tr("Récupération des prévisions de la semaine.")}
                     </p>
                     {error && (
                         <button className="lb-primary" onClick={retry}>
-                            Réessayer
+                            {tr("Réessayer")}
                         </button>
                     )}
                 </div>
@@ -180,8 +183,8 @@ export default function WeatherPage({
         <div className="lb-weather-page">
             <div className="lb-page-heading">
                 <div>
-                    <p className="lb-eyebrow">PRÉVISIONS LOCALES</p>
-                    <h1>Météo</h1>
+                    <p className="lb-eyebrow">{tr("PRÉVISIONS LOCALES")}</p>
+                    <h1>{tr("Météo")}</h1>
                     <p className="flex items-center gap-1">
                         <MapPin size={15} />
                         {city} · 7 prochains jours
@@ -191,7 +194,7 @@ export default function WeatherPage({
                     className="lb-secondary flex items-center gap-2"
                     onClick={retry}
                 >
-                    <RefreshCw size={17} /> Actualiser
+                    <RefreshCw size={17} /> {tr("Actualiser")}
                 </button>
             </div>
             <div
@@ -203,17 +206,17 @@ export default function WeatherPage({
                     </div>
                     <div>
                         <div className="text-sm font-bold uppercase tracking-widest text-sky-200">
-                            En ce moment
+                            {tr("En ce moment")}
                         </div>
                         <div className="my-1 text-6xl font-bold tracking-tight">
                             {degrees(weather.temperature)}
                         </div>
                         <p className="text-lg font-medium">
-                            {weatherLabel(weather.weatherCode)}
+                            {tr(weatherLabel(weather.weatherCode))}
                         </p>
                         <p className="text-sm text-sky-100/70">
                             {day && today
-                                ? `Aujourd’hui · ${dateLabel(today, true)}`
+                                ? `${tr("Aujourd’hui")} · ${dateLabel(today, true, locale)}`
                                 : city}
                         </p>
                     </div>
@@ -221,25 +224,24 @@ export default function WeatherPage({
                 <div className="relative z-10 grid grid-cols-3 gap-3">
                     <WeatherMetric
                         icon={<Thermometer size={19} />}
-                        label="Ressenti"
+                        label={tr("Ressenti")}
                         value={degrees(weather.apparentTemperature)}
                     />
                     <WeatherMetric
                         icon={<Droplets size={19} />}
-                        label="Humidité"
+                        label={tr("Humidité")}
                         value={percentage(weather.humidity)}
                     />
                     <WeatherMetric
                         icon={<Wind size={19} />}
-                        label="Vent"
+                        label={tr("Vent")}
                         value={`${Math.round(weather.windSpeed)} km/h`}
                     />
                 </div>
             </div>
             {error && (
                 <div className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">
-                    Les dernières prévisions sont affichées. Actualisation
-                    momentanément indisponible.
+                    {tr("Les dernières prévisions sont affichées. Actualisation momentanément indisponible.")}
                 </div>
             )}
             <section className="lb-panel">
@@ -247,10 +249,10 @@ export default function WeatherPage({
                     <CalendarDays className="text-sky-300" />
                     <div>
                         <h2 className="text-xl font-bold">
-                            Les 7 prochains jours
+                            {tr("Les 7 prochains jours")}
                         </h2>
                         <p className="text-sm text-slate-400">
-                            Sélectionne un jour pour son détail heure par heure.
+                            {tr("Sélectionne un jour pour son détail heure par heure.")}
                         </p>
                     </div>
                 </div>
@@ -263,13 +265,13 @@ export default function WeatherPage({
                             aria-pressed={day?.date === d.date}
                         >
                             <div className="font-bold capitalize">
-                                {i === 0 ? "Aujourd’hui" : dateLabel(d.date)}
+                                {i === 0 ? tr("Aujourd’hui") : dateLabel(d.date, false, locale)}
                             </div>
                             <div className="my-2 flex justify-center">
                                 {getWeatherIcon(d.weatherCode, 35)}
                             </div>
                             <span className="text-xs text-slate-300">
-                                {weatherLabel(d.weatherCode)}
+                                {tr(weatherLabel(d.weatherCode))}
                             </span>
                             <div className="mt-2 flex justify-center gap-2">
                                 <span className="text-slate-400">
@@ -301,14 +303,14 @@ export default function WeatherPage({
                         <div>
                             <h2 className="text-xl font-bold capitalize">
                                 {day?.date === today
-                                    ? "Aujourd’hui"
+                                    ? tr("Aujourd’hui")
                                     : day
-                                      ? dateLabel(day.date, true)
-                                      : "Prévisions"}{" "}
+                                      ? dateLabel(day.date, true, locale)
+                                      : tr("Prévisions")}{" "}
                                 · heure par heure
                             </h2>
                             <p className="text-sm text-slate-400">
-                                Température, conditions, risque de pluie et vent
+                                {tr("Température, conditions, risque de pluie et vent")}
                             </p>
                         </div>
                     </div>
@@ -336,7 +338,7 @@ export default function WeatherPage({
                                 <span>{hour(h.time)}</span>
                                 {h.time.slice(0, 13) === currentHour && (
                                     <span className="text-[9px] uppercase text-teal-300">
-                                        Maintenant
+                                        {tr("Maintenant")}
                                     </span>
                                 )}
                             </div>
@@ -347,7 +349,7 @@ export default function WeatherPage({
                                 </span>
                             </div>
                             <div className="text-xs text-slate-300">
-                                {weatherLabel(h.weatherCode)}
+                                {tr(weatherLabel(h.weatherCode))}
                             </div>
                             <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-400">
                                 <span className="flex items-center gap-1 text-sky-300">
@@ -364,8 +366,7 @@ export default function WeatherPage({
                 </div>
             </section>
             <p className="pb-2 text-center text-xs text-slate-500">
-                Source : Open-Meteo · Heure locale · Prévisions actualisées
-                automatiquement
+                {tr("Source : Open-Meteo · Heure locale · Prévisions actualisées automatiquement")}
             </p>
         </div>
     );
@@ -380,6 +381,7 @@ function WeatherMetric({
     label: string;
     value: string;
 }) {
+    
     return (
         <div className="lb-weather-metric">
             <div className="mb-2 text-sky-200">{icon}</div>

@@ -36,6 +36,10 @@ Chaque emplacement numéroté ci-dessous est une recette indépendante, sans jou
 EXCEPTION TEMPORAIRE CONFIRMÉE : un emplacement peut contenir temporaryExceptions, liste de couples {family, product} explicitement autorisés par l'utilisateur pour son envie. Pour CET emplacement uniquement, une telle autorisation prime sur la règle d'exclusion de CETTE famille (y compris total), uniquement pour le produit nommé et uniquement si nécessaire à l'envie. Elle n'autorise ni les autres produits ni une autre recette ni les autres familles exclues ; elle ne modifie pas les préférences permanentes. Ne déduis jamais une autorisation de la seule présence d'une envie. Sans autorisation explicite, les exclusions habituelles restent prioritaires. Respecte toutes les autres contraintes, notamment budget, portions, équipement et temps. Si viande obligatoire est activé, un poisson explicitement autorisé dans une envie compte comme protéine animale pour cet emplacement uniquement.
 """
     prompt += json.dumps([{"recette":i+1,**slot} for i,slot in enumerate(SLOTS)],ensure_ascii=False)
+    language = CONFIG.get("language", "fr")
+    output_languages = {"fr": "français", "en": "anglais", "pt-BR": "portugais brésilien"}
+    if language in ("en", "pt-BR"):
+        prompt += f"\nLANGUE DE SORTIE OBLIGATOIRE : {output_languages[language]}. Traduis tous les champs textuels destinés à l’utilisateur : titres, descriptions, ingrédients, liste de courses, instructions, jours et message error. Conserve STRICTEMENT les noms de clés JSON, identifiants de catégories, valeurs machine, unités, nombres, dates ISO et toutes les contraintes de recettes. Les préférences et envies peuvent être saisies dans une autre langue : interprète-les sémantiquement sans changer leurs règles."
     return prompt
 
 def validate_requested_plan(data):

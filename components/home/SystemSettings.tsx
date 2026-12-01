@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LanguageProvider";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { withLocation, type AppSettings } from "@/data/settings";
 import CityPicker from "./CityPicker";
@@ -27,6 +29,7 @@ export default function SystemSettings({
     settings: AppSettings;
     onChange: (value: AppSettings) => void;
 }) {
+    const { tr, locale, language, setLanguage } = useI18n();
     const [status, setStatus] = useState<UpdateStatus | null>(null);
     const [checking, setChecking] = useState(false);
     const [checkError, setCheckError] = useState("");
@@ -85,7 +88,7 @@ export default function SystemSettings({
             });
             const data = await response.json();
             if (!response.ok)
-                throw new Error(data.message || "Vérification impossible");
+                throw new Error(data.message || tr("Vérification impossible"));
             setStatus(data);
             setCheckError("");
             setLastChecked(new Date());
@@ -152,7 +155,7 @@ export default function SystemSettings({
                 const res = await fetch("/api/system/reboot-status", {
                     cache: "no-store",
                 });
-                if (!res.ok) throw new Error("Serveur indisponible");
+                if (!res.ok) throw new Error(tr("Serveur indisponible"));
                 const next: Progress = await res.json();
                 if (cancelled) return;
                 if (next.status === "idle") {
@@ -184,7 +187,7 @@ export default function SystemSettings({
                         status: current?.status ?? "running",
                         progress: current?.progress ?? 1,
                         message:
-                            "Connexion interrompue, attente du retour de LifeBoard…",
+                            tr("Connexion interrompue, attente du retour de LifeBoard…"),
                         error: null,
                     }));
             }
@@ -209,8 +212,8 @@ export default function SystemSettings({
             progress: 1,
             message:
                 actionMode === "restart"
-                    ? "Préparation du redémarrage…"
-                    : "Préparation de la mise à jour…",
+                    ? tr("Préparation du redémarrage…")
+                    : tr("Préparation de la mise à jour…"),
             error: null,
             mode: actionMode,
         });
@@ -223,7 +226,7 @@ export default function SystemSettings({
             const data = await res.json();
             if (!res.ok)
                 throw new Error(
-                    data.message || "Impossible de lancer la mise à jour",
+                    data.message || tr("Impossible de lancer la mise à jour"),
                 );
         } catch (e) {
             localStorage.removeItem(KEY);
@@ -239,9 +242,18 @@ export default function SystemSettings({
     return (
         <div className="grid gap-5 lg:grid-cols-2">
             <section className="lb-panel space-y-4">
-                <h2 className="text-xl font-bold">Préférences</h2>
+                <h2 className="text-xl font-bold">{tr("Préférences")}</h2>
                 <label className="block text-sm text-slate-400">
-                    Prénom
+                    {tr("Langue de l’interface")}
+                    <select className="lb-select mt-2 w-full" value={language} onChange={(event) => {const value = event.target.value; if (value === "fr" || value === "en" || value === "pt-BR") setLanguage(value);}}>
+                        <option value="fr">🇫🇷 Français</option>
+                        <option value="en">🇬🇧 English</option>
+                        <option value="pt-BR">🇧🇷 Português (Brasil)</option>
+                    </select>
+                </label>
+                <p className="text-xs text-slate-400">{tr("Les nouvelles recettes seront générées dans la langue choisie. Les recettes déjà enregistrées ne sont pas modifiées.")}</p>
+                <label className="block text-sm text-slate-400">
+                    {tr("Prénom")}
                     <input
                         className="input mt-2"
                         value={settings.firstName}
@@ -259,12 +271,11 @@ export default function SystemSettings({
             </section>
             <section className="lb-panel space-y-4">
                 <div className="text-xs font-semibold tracking-widest text-teal-300 uppercase">
-                    Raspberry Pi · Système
+                    {tr("Raspberry Pi · Système")}
                 </div>
-                <h2 className="text-xl font-bold">Mises à jour LifeBoard</h2>
+                <h2 className="text-xl font-bold">{tr("Mises à jour LifeBoard")}</h2>
                 <p className="text-slate-400">
-                    Récupération GitHub, compilation et redémarrage automatique
-                    du Raspberry Pi.
+                    {tr("Récupération GitHub, compilation et redémarrage automatique du Raspberry Pi.")}
                 </p>
                 <div
                     className={`rounded-xl p-4 ${updateAvailable ? "border border-teal-400/30 bg-teal-500/10" : "bg-white/5"}`}
@@ -276,29 +287,29 @@ export default function SystemSettings({
                         }
                     >
                         {checkError
-                            ? "Vérification GitHub indisponible"
+                            ? tr("Vérification GitHub indisponible")
                             : status?.updateAvailable
-                              ? `${status.behindCount ?? 1} mise${(status.behindCount ?? 1) > 1 ? "s" : ""} à jour en attente`
+                              ? tr("{count} mise(s) à jour en attente", {count:status.behindCount ?? 1})
                               : status
-                                ? "LifeBoard est à jour"
+                                ? tr("LifeBoard est à jour")
                                 : checking
-                                  ? "Vérification…"
-                                  : "Statut indisponible"}
+                                  ? tr("Vérification…")
+                                  : tr("Statut indisponible")}
                     </p>
                     {status?.branch && (
                         <span className="block text-sm text-slate-400">
-                            Branche : {status.branch}
+                            {tr("Branche")} : {status.branch}
                         </span>
                     )}
                     {checking && status && (
                         <span className="block text-xs text-slate-400">
-                            Vérification en arrière-plan…
+                            {tr("Vérification en arrière-plan…")}
                         </span>
                     )}
                     {lastChecked && (
                         <span className="block text-xs text-slate-400">
-                            Dernière vérification :{" "}
-                            {lastChecked.toLocaleTimeString("fr-FR", {
+                            {tr("Dernière vérification")} :{" "}
+                            {lastChecked.toLocaleTimeString(locale, {
                                 hour: "2-digit",
                                 minute: "2-digit",
                                 second: "2-digit",
@@ -320,8 +331,7 @@ export default function SystemSettings({
                 )}
                 {completed && (
                     <p role="status" className="text-emerald-300">
-                        Redémarrage terminé. LifeBoard est de nouveau
-                        disponible.
+                        {tr("Redémarrage terminé. LifeBoard est de nouveau disponible.")}
                     </p>
                 )}
                 {!updating && blocked && (
@@ -330,10 +340,10 @@ export default function SystemSettings({
                         role="status"
                     >
                         {osBusy || operationLock?.kind === "os"
-                            ? "Mise à jour de l’OS en cours. Le redémarrage LifeBoard est bloqué jusqu’à la fin de l’installation."
+                            ? tr("Mise à jour de l’OS en cours. Le redémarrage LifeBoard est bloqué jusqu’à la fin de l’installation.")
                             : operationLock === null
-                              ? "Vérification de la disponibilité du système…"
-                              : "Une opération système est en cours. Le redémarrage est bloqué."}
+                              ? tr("Vérification de la disponibilité du système…")
+                              : tr("Une opération système est en cours. Le redémarrage est bloqué.")}
                     </div>
                 )}
                 <div className="flex flex-wrap gap-3">
@@ -342,7 +352,7 @@ export default function SystemSettings({
                         disabled={checking || !canCheck}
                         onClick={() => void check()}
                     >
-                        Vérifier
+                        {tr("Vérifier")}
                     </button>
                     <button
                         className="lb-primary"
@@ -355,8 +365,8 @@ export default function SystemSettings({
                         }}
                     >
                         {updateAvailable
-                            ? "Mettre à jour et redémarrer"
-                            : "Redémarrer"}
+                            ? tr("Mettre à jour et redémarrer")
+                            : tr("Redémarrer")}
                     </button>
                 </div>
             </section>
@@ -367,31 +377,30 @@ export default function SystemSettings({
                     <section
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Mise à jour système"
+                        aria-label={tr("Mise à jour système")}
                         className="lb-panel w-full max-w-lg space-y-5"
                     >
                         <h2 className="text-2xl font-bold">
                             {updating
                                 ? actionMode === "restart"
-                                    ? "Redémarrage en cours"
-                                    : "Mise à jour en cours"
+                                    ? tr("Redémarrage en cours")
+                                    : tr("Mise à jour en cours")
                                 : actionMode === "restart"
-                                  ? "Redémarrer le Raspberry Pi ?"
-                                  : "Mettre à jour LifeBoard ?"}
+                                  ? tr("Redémarrer le Raspberry Pi ?")
+                                  : tr("Mettre à jour LifeBoard ?")}
                         </h2>
                         <p className="text-slate-300">
                             {updating
-                                ? (progress?.message ?? "Préparation…")
+                                ? tr(progress?.message ?? "Préparation…")
                                 : actionMode === "restart"
-                                  ? "Le Raspberry Pi va redémarrer sans téléchargement ni compilation. LifeBoard se relancera automatiquement en mode kiosque."
-                                  : "Le Raspberry Pi va compiler la nouvelle version, puis redémarrer. Ne coupe pas son alimentation."}
+                                  ? tr("Le Raspberry Pi va redémarrer sans téléchargement ni compilation. LifeBoard se relancera automatiquement en mode kiosque.")
+                                  : tr("Le Raspberry Pi va compiler la nouvelle version, puis redémarrer. Ne coupe pas son alimentation.")}
                         </p>
                         {updating && actionMode === "restart" && (
                             <>
                                 <div className="lb-update-indeterminate" />
                                 <p className="text-xs text-slate-400">
-                                    LifeBoard reviendra automatiquement après le
-                                    démarrage du Raspberry Pi.
+                                    {tr("LifeBoard reviendra automatiquement après le démarrage du Raspberry Pi.")}
                                 </p>
                             </>
                         )}
@@ -412,15 +421,14 @@ export default function SystemSettings({
                                     />
                                 </div>
                                 <div className="flex justify-between text-sm text-slate-400">
-                                    <span>Avancement estimé par étape</span>
+                                    <span>{tr("Avancement estimé par étape")}</span>
                                     <strong className="text-teal-300">
                                         {progress?.progress ?? 0} %
                                     </strong>
                                 </div>
                                 <div className="lb-update-indeterminate" />
                                 <p className="text-xs text-slate-400">
-                                    L’étape en cours peut prendre plusieurs
-                                    minutes.
+                                    {tr("L’étape en cours peut prendre plusieurs minutes.")}
                                 </p>
                             </>
                         )}
@@ -431,7 +439,7 @@ export default function SystemSettings({
                                     className="lb-secondary"
                                     onClick={() => setConfirm(false)}
                                 >
-                                    Fermer
+                                    {tr("Fermer")}
                                 </button>
                                 <button
                                     className="lb-primary"
@@ -441,7 +449,7 @@ export default function SystemSettings({
                                     }
                                     onClick={() => void install()}
                                 >
-                                    Confirmer
+                                    {tr("Confirmer")}
                                 </button>
                             </div>
                         )}

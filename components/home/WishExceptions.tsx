@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LanguageProvider";
+
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import {
@@ -80,6 +82,7 @@ export default function WishExceptions({
     value: TemporaryException[];
     onChange: (v: TemporaryException[]) => void;
 }) {
+    const { tr } = useI18n();
     const [manual, setManual] = useState(false);
     const [family, setFamily] = useState(exclusions[0]?.name ?? "");
     const [product, setProduct] = useState("");
@@ -100,12 +103,10 @@ export default function WishExceptions({
             {suggestions.length > 0 && (
                 <div className="lb-wish-conflict">
                     <div className="flex items-center gap-2 font-semibold">
-                        <AlertTriangle size={17} /> Envie potentiellement
-                        incompatible
+                        <AlertTriangle size={17} /> {tr("Envie potentiellement incompatible")}
                     </div>
                     <p className="text-xs mt-1">
-                        Autoriser exceptionnellement ces aliments pour ce plat ?
-                        Sans confirmation, tes exclusions restent actives.
+                        {tr("Autoriser exceptionnellement ces aliments pour ce plat ? Sans confirmation, tes exclusions restent actives.")}
                     </p>
                     <div className="flex flex-wrap gap-2 mt-2">
                         {suggestions.map((x) => (
@@ -114,7 +115,7 @@ export default function WishExceptions({
                                 className="lb-secondary lb-exception-confirm"
                                 onClick={() => add(x)}
                             >
-                                <Plus size={16} /> Autoriser {x.product}{" "}
+                                <Plus size={16} /> {tr("Autoriser")} {x.product}{" "}
                                 <span className="text-xs opacity-70">
                                     ({x.family})
                                 </span>
@@ -132,7 +133,7 @@ export default function WishExceptions({
                             onClick={() =>
                                 onChange(value.filter((y) => !same(x, y)))
                             }
-                            aria-label={`Retirer l’autorisation temporaire ${x.product}`}
+                            aria-label={tr("Retirer l’autorisation temporaire {product}", {product:x.product})}
                         >
                             <Check size={16} /> {x.product} · {x.family}
                             <X size={15} />
@@ -141,17 +142,17 @@ export default function WishExceptions({
                 </div>
             )}
             <button className="lb-link" onClick={() => setManual((v) => !v)}>
-                {manual ? "Fermer" : "+ Autorisation ponctuelle manuelle"}
+                {manual ? tr("Fermer") : tr("+ Autorisation ponctuelle manuelle")}
             </button>
             {loading && (
                 <p className="text-xs text-slate-400">
-                    Recherche des conflits dans le catalogue…
+                    {tr("Recherche des conflits dans le catalogue…")}
                 </p>
             )}
             {manual && (
                 <div className="lb-exception-form">
                     <label className="text-xs text-slate-400">
-                        Famille à déroger
+                        {tr("Famille à déroger")}
                         <select
                             className="lb-select w-full mt-1"
                             value={family}
@@ -163,13 +164,13 @@ export default function WishExceptions({
                         </select>
                     </label>
                     <label className="text-xs text-slate-400">
-                        Aliment précis à autoriser
+                        {tr("Aliment précis à autoriser")}
                         <input
                             className="input mt-1"
                             value={product}
                             maxLength={100}
                             onChange={(e) => setProduct(e.target.value)}
-                            placeholder="Ex. saumon"
+                            placeholder={tr("Ex. saumon")}
                         />
                     </label>
                     <button
@@ -181,13 +182,13 @@ export default function WishExceptions({
                             setManual(false);
                         }}
                     >
-                        Autoriser pour ce plat
+                        {tr("Autoriser pour ce plat")}
                     </button>
                 </div>
             )}
             {value.length > 0 && (
                 <p className="text-xs text-emerald-300">
-                    Valable uniquement pour cette recette et cette génération.
+                    {tr("Valable uniquement pour cette recette et cette génération.")}
                 </p>
             )}
         </div>

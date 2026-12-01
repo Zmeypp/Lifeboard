@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LanguageProvider";
+
 import { useEffect, useState } from "react";
 import { getWeatherIcon } from "@/components/weather/weatherIcons";
 import type { WeatherData } from "@/lib/weather";
@@ -26,6 +28,7 @@ export default function TopBar({
     forecast,
     onWeatherClick,
 }: TopBarProps) {
+    const { tr, locale } = useI18n();
     const [now, setNow] = useState<Date | null>(null);
     const [weather, setWeather] = useState<WeatherData | null>(null);
 
@@ -174,7 +177,7 @@ export default function TopBar({
         <header className="flex h-[88px] items-center justify-between rounded-2xl border border-white/10 bg-[#0b1623] px-8">
             <div>
                 <h1 className="text-3xl font-bold">
-                    Bonjour {firstName || "Utilisateur"} 👋
+                    {tr("Bonjour")} {firstName || tr("Utilisateur")} 👋
                 </h1>
 
                 {isPresentation ? (
@@ -182,24 +185,24 @@ export default function TopBar({
                         <span className="h-2 w-2 animate-pulse rounded-full bg-purple-400" />
 
                         <span className="text-sm font-medium text-purple-400">
-                            Mode présentation
+                            {tr("Mode présentation")}
                         </span>
                     </div>
                 ) : (
-                    <p className="text-slate-400">Bienvenue sur LifeBoard</p>
+                    <p className="text-slate-400">{tr("Bienvenue sur LifeBoard")}</p>
                 )}
             </div>
 
             <div className="text-center">
                 <div className="text-4xl font-bold">
-                    {now?.toLocaleTimeString("fr-FR", {
+                    {now?.toLocaleTimeString(locale, {
                         hour: "2-digit",
                         minute: "2-digit",
                     }) ?? "--:--"}
                 </div>
 
                 <div className="text-sm text-slate-400">
-                    {now?.toLocaleDateString("fr-FR", {
+                    {now?.toLocaleDateString(locale, {
                         weekday: "long",
                         day: "2-digit",
                         month: "long",
@@ -216,8 +219,8 @@ export default function TopBar({
                     disabled={!onWeatherClick}
                     aria-label={
                         city
-                            ? `Météo à ${city}`
-                            : "Choisir une ville pour la météo"
+                            ? tr("Météo à {city}", {city})
+                            : tr("Choisir une ville pour la météo")
                     }
                 >
                     {displayedWeather
@@ -238,7 +241,7 @@ export default function TopBar({
                         </div>
 
                         <div className="text-sm text-slate-400">
-                            {city || "Choisir une ville"}
+                            {city || tr("Choisir une ville")}
                         </div>
                     </div>
                 </button>

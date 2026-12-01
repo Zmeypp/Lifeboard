@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
+import { isLanguage, type Language } from "@/lib/language";
 import {
     defaultFoodPreferences,
     defaultSlots,
@@ -59,6 +60,7 @@ function resetAbandonedGenerationStatus() {
 export async function POST(request: NextRequest) {
     let preferences = defaultFoodPreferences,
         slots = defaultSlots(preferences);
+    let language: Language = "fr";
     try {
         const raw = await request.text();
         if (raw) {
@@ -68,6 +70,8 @@ export async function POST(request: NextRequest) {
                 throw Error();
             preferences = normalized;
             slots = body.slots;
+            if (body.language !== undefined && !isLanguage(body.language)) throw Error();
+            if (isLanguage(body.language)) language = body.language;
         }
     } catch {
         return NextResponse.json(
@@ -121,6 +125,7 @@ export async function POST(request: NextRequest) {
                     preferences,
                     slots,
                     selectionId,
+                    language,
                 }),
             },
             stdio: ["ignore", "pipe", "pipe"],

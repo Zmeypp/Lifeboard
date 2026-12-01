@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@/components/i18n/LanguageProvider";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, FileText, ArrowDown } from "lucide-react";
@@ -30,6 +32,7 @@ export default function OsUpdates({
     onBusyChange: (busy: boolean) => void;
     blocked?: boolean;
 }) {
+    const { tr, locale } = useI18n();
     const [data, setData] = useState<Packages | null>(null);
     const [job, setJob] = useState<Job | null>(null);
     const [busy, setBusy] = useState(false);
@@ -72,7 +75,7 @@ export default function OsUpdates({
         if (
             kind === "install" &&
             !window.confirm(
-                "Installer les mises à jour de Raspberry Pi OS ? Garde le Raspberry Pi alimenté.",
+                tr("Installer les mises à jour de Raspberry Pi OS ? Garde le Raspberry Pi alimenté."),
             )
         )
             return;
@@ -84,7 +87,7 @@ export default function OsUpdates({
             setJob({
                 state: "running",
                 kind,
-                message: "Autorisation système requise…",
+                message: tr("Autorisation système requise…"),
                 log: "",
             });
         } catch (e) {
@@ -98,23 +101,21 @@ export default function OsUpdates({
     return (
         <section className="lb-panel space-y-4">
             <p className="lb-eyebrow">RASPBERRY PI OS</p>
-            <h2 className="text-xl font-bold">Mises à jour du système</h2>
+            <h2 className="text-xl font-bold">{tr("Mises à jour du système")}</h2>
             <p className="text-slate-400">
-                Paquets du système, indépendamment de LifeBoard. Une
-                autorisation administrateur du système peut être demandée à
-                l’écran.
+                {tr("Paquets du système, indépendamment de LifeBoard. Une autorisation administrateur du système peut être demandée à l’écran.")}
             </p>
             <div className="rounded-xl bg-white/5 p-4">
                 {data ? (
                     <>
                         <p className="font-bold">{data.os}</p>
                         <p>
-                            {data.packages.length} paquet(s) à mettre à jour
+                            {tr("{count} paquet(s) à mettre à jour",{count:data.packages.length})}
                             (liste locale)
                         </p>
                         {data.packages.length > 0 && (
                             <details className="mt-2 text-sm text-slate-300">
-                                <summary>Voir les paquets</summary>
+                                <summary>{tr("Voir les paquets")}</summary>
                                 <p className="mt-2 break-words">
                                     {data.packages.join(", ")}
                                 </p>
@@ -122,14 +123,14 @@ export default function OsUpdates({
                         )}
                         {data.rebootRecommended && (
                             <p className="text-amber-300">
-                                Redémarrage recommandé.
+                                {tr("Redémarrage recommandé.")}
                             </p>
                         )}
                     </>
                 ) : busy ? (
-                    "Vérification…"
+                    tr("Vérification…")
                 ) : (
-                    "Statut indisponible"
+                    tr("Statut indisponible")
                 )}
             </div>
             {job && job.state !== "idle" && (
@@ -141,13 +142,13 @@ export default function OsUpdates({
                         <div className="mt-3 space-y-3">
                             {job.progress.downloadPercent !== null && (
                                 <PhaseProgress
-                                    label="Téléchargement"
+                                    label={tr("Téléchargement")}
                                     value={job.progress.downloadPercent}
                                 />
                             )}
                             {job.progress.installPercent !== null && (
                                 <PhaseProgress
-                                    label="Installation et configuration"
+                                    label={tr("Installation et configuration")}
                                     value={job.progress.installPercent}
                                 />
                             )}
@@ -158,8 +159,7 @@ export default function OsUpdates({
                             )}
                             {running && job.progress.installPercent === 100 && (
                                 <p className="text-sm text-amber-300">
-                                    Finalisation en cours : attends la
-                                    confirmation avant de redémarrer.
+                                    {tr("Finalisation en cours : attends la confirmation avant de redémarrer.")}
                                 </p>
                             )}
                         </div>
@@ -168,8 +168,7 @@ export default function OsUpdates({
                             <>
                                 <div className="lb-update-indeterminate mt-3" />
                                 <p className="mt-2 text-xs text-slate-400">
-                                    En attente des premières informations de
-                                    progression fournies par APT.
+                                    {tr("En attente des premières informations de progression fournies par APT.")}
                                 </p>
                             </>
                         )
@@ -179,7 +178,7 @@ export default function OsUpdates({
                             className="lb-secondary mt-3 flex items-center gap-2"
                             onClick={() => setJournal(true)}
                         >
-                            <FileText size={18} /> Journal de l’opération
+                            <FileText size={18} /> {tr("Journal de l’opération")}
                         </button>
                     )}
                 </div>
@@ -187,8 +186,7 @@ export default function OsUpdates({
             {error && <p className="text-rose-300">{error}</p>}
             {data && !data.adminAvailable && (
                 <p className="text-amber-300">
-                    L’autorisation graphique polkit (pkexec) n’est pas
-                    disponible.
+                    {tr("L’autorisation graphique polkit (pkexec) n’est pas disponible.")}
                 </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -197,7 +195,7 @@ export default function OsUpdates({
                     disabled={busy || running}
                     onClick={() => void check()}
                 >
-                    Vérifier
+                    {tr("Vérifier")}
                 </button>
                 <button
                     className="lb-secondary"
@@ -206,7 +204,7 @@ export default function OsUpdates({
                     }
                     onClick={() => void action("refresh")}
                 >
-                    Actualiser la liste
+                    {tr("Actualiser la liste")}
                 </button>
                 <button
                     className="lb-primary"
@@ -219,7 +217,7 @@ export default function OsUpdates({
                     }
                     onClick={() => void action("install")}
                 >
-                    Installer les mises à jour
+                    {tr("Installer les mises à jour")}
                 </button>
             </div>
             {journal &&
@@ -237,6 +235,7 @@ export default function OsUpdates({
 }
 
 function PhaseProgress({ label, value }: { label: string; value: number }) {
+    
     const pct = Math.min(100, Math.max(0, value));
     return (
         <div>
@@ -266,6 +265,7 @@ function Journal({
     running: boolean;
     close: () => void;
 }) {
+    const { tr } = useI18n();
     const scroll = useTouchScroll();
     const ref = useRef<HTMLDivElement>(null);
     const following = useRef(true);
@@ -292,25 +292,25 @@ function Journal({
                 className="lb-panel lb-os-journal text-slate-100"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Journal de l’opération"
+                aria-label={tr("Journal de l’opération")}
             >
                 <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
                     <div>
                         <p className="lb-eyebrow">RASPBERRY PI OS</p>
                         <h2 className="text-xl font-bold">
-                            Journal de l’opération
+                            {tr("Journal de l’opération")}
                         </h2>
                         <p className="text-xs text-slate-400">
                             {running
-                                ? "Installation en cours"
-                                : "Opération terminée"}{" "}
-                            · {follow ? "Suivi en direct" : "Défilement manuel"}
+                                ? tr("Installation en cours")
+                                : tr("Opération terminée")}{" "}
+                            · {follow ? tr("Suivi en direct") : tr("Défilement manuel")}
                         </p>
                     </div>
                     <button
                         className="lb-icon"
                         onClick={close}
-                        aria-label="Fermer le journal"
+                        aria-label={tr("Fermer le journal")}
                     >
                         <X />
                     </button>
@@ -331,7 +331,7 @@ function Journal({
                         className="lb-secondary flex items-center gap-2"
                         onClick={bottom}
                     >
-                        <ArrowDown size={18} /> Dernières lignes
+                        <ArrowDown size={18} /> {tr("Dernières lignes")}
                     </button>
                 </div>
             </section>

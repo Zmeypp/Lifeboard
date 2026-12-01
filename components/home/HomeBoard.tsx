@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LanguageProvider";
+
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
     Home,
@@ -144,8 +146,8 @@ const mealId = (plan: MealPlan, meal: MealDay) =>
 const due = (task: Task, now: number) =>
     !task.lastDone ||
     (task.interval > 0 && now - task.lastDone >= task.interval * 86400000);
-const dateLabel = (date: number) =>
-    new Date(date).toLocaleDateString("fr-FR", {
+const dateLabel = (date: number, locale = "fr-FR") =>
+    new Date(date).toLocaleDateString(locale, {
         day: "numeric",
         month: "short",
     });
@@ -208,6 +210,7 @@ function FoodImage({ plan, meal }: { plan: MealPlan; meal: MealDay }) {
 }
 
 export default function HomeBoard() {
+    const { tr, locale, language } = useI18n();
     const [page, setPage] = useState<Page>("home");
     const [settings, setSettings] = useState(initialSettings);
     const [food, setFood] = useState(defaultFoodPreferences);
@@ -399,7 +402,7 @@ export default function HomeBoard() {
         if (
             available.length &&
             !window.confirm(
-                "Remplacer la sélection actuelle et sa liste de courses ? Les courses ajoutées à la main seront conservées.",
+                tr("Remplacer la sélection actuelle et sa liste de courses ? Les courses ajoutées à la main seront conservées."),
             )
         )
             return;
@@ -410,11 +413,11 @@ export default function HomeBoard() {
             const res = await fetch("/api/meals/generate", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ preferences: food, slots }),
+                body: JSON.stringify({ preferences: food, slots, language }),
             });
             const result = await res.json();
             if (!res.ok)
-                throw new Error(result.message || "Génération impossible");
+                throw new Error(result.message || tr("Génération impossible"));
             if (result.selectionId)
                 localStorage.setItem(
                     "lifeboard_pending_wishes",
@@ -468,7 +471,7 @@ export default function HomeBoard() {
         return (
             <div key={t.id} className="lb-row">
                 <button
-                    aria-label={`${isDue ? "Terminer" : "Réactiver"} ${t.name}`}
+                    aria-label={`${isDue ? tr("Terminer") : tr("Réactiver")} ${t.name}`}
                     className={`lb-check ${!isDue ? "lb-checked" : ""}`}
                     onClick={() => toggleTask(t.id)}
                 >
@@ -476,19 +479,19 @@ export default function HomeBoard() {
                 </button>
                 <div className="min-w-0 flex-1">
                     <p className={isDue ? "font-medium" : "text-slate-400"}>
-                        {t.name}
+                        {tr(t.name)}
                     </p>
                     <p className="text-xs text-slate-400">
-                        {t.interval ? `Tous les ${t.interval} j` : "Ponctuelle"}
+                        {t.interval ? tr("Tous les {count} j", {count: t.interval}) : tr("Ponctuelle")}
                         {t.lastDone
-                            ? ` · Fait le ${dateLabel(t.lastDone)}`
-                            : " · À faire"}
+                            ? ` · ${tr("Fait le {date}", {date: dateLabel(t.lastDone, locale)})}`
+                            : ` · ${tr("À faire")}`}
                     </p>
                 </div>
                 {page === "house" && (
                     <button
                         className="lb-icon"
-                        aria-label={`Supprimer ${t.name}`}
+                        aria-label={`${tr("Supprimer")} ${t.name}`}
                         onClick={() =>
                             setData((d) => ({
                                 ...d,
@@ -520,8 +523,8 @@ export default function HomeBoard() {
                         </span>
                         <span>
                             {isCooked
-                                ? "Cuisiné"
-                                : `${m.meal.portions} portions`}
+                                ? tr("Cuisiné")
+                                : tr("{count} portions", {count: m.meal.portions})}
                         </span>
                     </div>
                     <h3 className="font-bold leading-tight">{m.meal.title}</h3>
@@ -565,12 +568,12 @@ export default function HomeBoard() {
                             aria-current={page === p.id ? "page" : undefined}
                         >
                             <p.icon size={22} />
-                            <span>{p.label}</span>
+                            <span>{tr(p.label)}</span>
                         </button>
                     ))}
                 </nav>
                 <div className="text-center text-[10px] tracking-wide text-slate-500">
-                    TON QUOTIDIEN
+                    {tr("TON QUOTIDIEN")}
                 </div>
             </aside>
             <section className="lb-main">
@@ -597,46 +600,45 @@ export default function HomeBoard() {
                             <div className="lb-page-heading lb-dashboard-hero mb-4">
                                 <div>
                                     <p className="lb-eyebrow">
-                                        TON ESPACE PERSONNEL
+                                        {tr("TON ESPACE PERSONNEL")}
                                     </p>
-                                    <h1>Un quotidien à ton rythme.</h1>
+                                    <h1>{tr("Un quotidien à ton rythme.")}</h1>
                                     <p>
-                                        Les repas, les courses et la maison.
-                                        Tout au même endroit.
+                                        {tr("Les repas, les courses et la maison. Tout au même endroit.")}
                                     </p>
                                 </div>
                                 <button
                                     className="lb-primary flex items-center gap-2"
                                     onClick={() => changePage("meals")}
                                 >
-                                    <Utensils size={18} /> Choisir un repas{" "}
+                                    <Utensils size={18} /> {tr("Choisir un repas")}{" "}
                                     <ArrowRight size={17} />
                                 </button>
                             </div>
                             <div className="lb-home-stats mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
                                 {[
                                     {
-                                        label: "Recettes disponibles",
+                                        label: tr("Recettes disponibles"),
                                         value: available.length,
                                         icon: Utensils,
                                         p: "meals",
                                     },
                                     {
-                                        label: "Courses à acheter",
+                                        label: tr("Courses à acheter"),
                                         value: remaining,
                                         icon: ShoppingCart,
                                         p: "shopping",
                                     },
                                     {
-                                        label: "Tâches à faire",
+                                        label: tr("Tâches à faire"),
                                         value: pendingTasks.length,
                                         icon: ListChecks,
                                         p: "house",
                                     },
                                     {
                                         label: settings.weatherLocation
-                                            ? "Météo à " + settings.weatherCity
-                                            : "Choisir une ville",
+                                            ? tr("Météo à {city}", {city: settings.weatherCity})
+                                            : tr("Choisir une ville"),
                                         value: weather
                                             ? `${Math.round(weather.temperature)}°`
                                             : "—",
@@ -667,14 +669,14 @@ export default function HomeBoard() {
                             </div>
                             <div className="lb-home-panels grid gap-5 xl:grid-cols-2">
                                 <Panel
-                                    title="Qu’est-ce qu’on mange ?"
-                                    subtitle="Aucun planning imposé"
+                                    title={tr("Qu’est-ce qu’on mange ?")}
+                                    subtitle={tr("Aucun planning imposé")}
                                     action={
                                         <button
                                             className="lb-link"
                                             onClick={() => changePage("meals")}
                                         >
-                                            Tout voir <ArrowRight size={16} />
+                                            {tr("Tout voir")} <ArrowRight size={16} />
                                         </button>
                                     }
                                 >
@@ -693,7 +695,7 @@ export default function HomeBoard() {
                                                     setDetail(selected)
                                                 }
                                             >
-                                                Ouvrir ma recette
+                                                {tr("Ouvrir ma recette")}
                                             </button>
                                         </div>
                                     ) : available.length ? (
@@ -706,8 +708,7 @@ export default function HomeBoard() {
                                         <div className="lb-empty">
                                             <ChefHat size={36} />
                                             <p>
-                                                Prépare ta prochaine sélection
-                                                de recettes.
+                                                {tr("Prépare ta prochaine sélection de recettes.")}
                                             </p>
                                             <button
                                                 className="lb-primary"
@@ -715,20 +716,20 @@ export default function HomeBoard() {
                                                     changePage("meals")
                                                 }
                                             >
-                                                Trouver des idées
+                                                {tr("Trouver des idées")}
                                             </button>
                                         </div>
                                     )}
                                 </Panel>
                                 <Panel
-                                    title="À faire chez toi"
-                                    subtitle="Les tâches reviennent automatiquement"
+                                    title={tr("À faire chez toi")}
+                                    subtitle={tr("Les tâches reviennent automatiquement")}
                                     action={
                                         <button
                                             className="lb-link"
                                             onClick={() => changePage("house")}
                                         >
-                                            Gérer <ArrowRight size={16} />
+                                            {tr("Gérer")} <ArrowRight size={16} />
                                         </button>
                                     }
                                 >
@@ -737,18 +738,18 @@ export default function HomeBoard() {
                                     ) : (
                                         <div className="lb-empty">
                                             <Sparkles size={32} />
-                                            Tout est à jour !
+                                            {tr("Tout est à jour !")}
                                         </div>
                                     )}
                                 </Panel>
                                 <Panel
-                                    title="Mes chats"
-                                    subtitle="Leurs petites habitudes"
+                                    title={tr("Mes chats")}
+                                    subtitle={tr("Leurs petites habitudes")}
                                 >
                                     <div className="flex items-center gap-3 text-teal-300">
                                         <PawPrint size={26} />
                                         <span className="font-medium">
-                                            Routine quotidienne
+                                            {tr("Routine quotidienne")}
                                         </span>
                                     </div>
                                     {data.tasks
@@ -756,10 +757,10 @@ export default function HomeBoard() {
                                         .map(taskRow)}
                                 </Panel>
                                 <Panel
-                                    title="Météo aujourd’hui"
+                                    title={tr("Météo aujourd’hui")}
                                     subtitle={
                                         settings.weatherCity ||
-                                        "Aucune ville sélectionnée"
+                                        tr("Aucune ville sélectionnée")
                                     }
                                     action={
                                         <button
@@ -768,7 +769,7 @@ export default function HomeBoard() {
                                                 changePage("weather")
                                             }
                                         >
-                                            Prévisions <ArrowRight size={16} />
+                                            {tr("Prévisions")} <ArrowRight size={16} />
                                         </button>
                                     }
                                 >
@@ -788,9 +789,7 @@ export default function HomeBoard() {
                                                         °
                                                     </div>
                                                     <div className="text-sm text-slate-300">
-                                                        {weatherLabel(
-                                                            weather.weatherCode,
-                                                        )}
+                                                        {tr(weatherLabel(weather.weatherCode))}
                                                     </div>
                                                 </div>
                                             </div>
@@ -814,10 +813,10 @@ export default function HomeBoard() {
                                     ) : (
                                         <p className="text-slate-400">
                                             {!settings.weatherLocation
-                                                ? "Renseigne ta ville ou ton village dans les paramètres."
+                                                ? tr("Renseigne ta ville ou ton village dans les paramètres.")
                                                 : weatherError
-                                                  ? "Météo indisponible pour le moment."
-                                                  : "Chargement…"}
+                                                  ? tr("Météo indisponible pour le moment.")
+                                                  : tr("Chargement…")}
                                         </p>
                                     )}
                                 </Panel>
@@ -829,14 +828,13 @@ export default function HomeBoard() {
                             <div className="lb-page-heading lb-section-hero lb-section-meals mb-4">
                                 <div>
                                     <p className="lb-eyebrow text-orange-300">
-                                        À TABLE
+                                        {tr("À TABLE")}
                                     </p>
                                     <h1 className="text-3xl font-bold">
-                                        Ma cuisine
+                                        {tr("Ma cuisine")}
                                     </h1>
                                     <p className="text-slate-400">
-                                        Choisis ce qui te fait envie, quand tu
-                                        veux.
+                                        {tr("Choisis ce qui te fait envie, quand tu veux.")}
                                     </p>
                                 </div>
                                 <button
@@ -846,17 +844,17 @@ export default function HomeBoard() {
                                     }
                                     onClick={() => setSetupOpen(true)}
                                 >
-                                    <RefreshCw size={18} /> Nouvelle sélection
+                                    <RefreshCw size={18} /> {tr("Nouvelle sélection")}
                                 </button>
                             </div>
                             {(generation?.isGenerating || requesting) && (
                                 <div className="lb-panel mb-4">
                                     <p className="font-bold">
-                                        Création des recettes et des images…
+                                        {tr("Création des recettes et des images…")}
                                     </p>
                                     <p className="text-slate-400">
-                                        Recettes : {generation?.mealPlan ?? 0}/1
-                                        · Images : {generation?.images ?? 0}/
+                                        {tr("Recettes")} : {generation?.mealPlan ?? 0}/1
+                                        · {tr("Images")} : {generation?.images ?? 0}/
                                         {generation?.imagesMax ?? food.count}
                                     </p>
                                     <progress
@@ -889,8 +887,7 @@ export default function HomeBoard() {
                                     className="lb-secondary flex items-center gap-2"
                                     onClick={() => changePage("food")}
                                 >
-                                    <SlidersHorizontal size={17} /> Préférences
-                                    alimentaires
+                                    <SlidersHorizontal size={17} /> {tr("Préférences alimentaires")}
                                 </button>
                                 <span className="lb-counter-pill text-teal-300 font-bold">
                                     {available.length} recette(s) disponible(s)
@@ -900,8 +897,8 @@ export default function HomeBoard() {
                                     onClick={() => setShowCooked((v) => !v)}
                                 >
                                     {showCooked
-                                        ? "Masquer les plats cuisinés"
-                                        : "Voir aussi les plats cuisinés"}
+                                        ? tr("Masquer les plats cuisinés")
+                                        : tr("Voir aussi les plats cuisinés")}
                                 </button>
                                 {available.length > 0 && (
                                     <button
@@ -917,7 +914,7 @@ export default function HomeBoard() {
                                             )
                                         }
                                     >
-                                        Surprends-moi !
+                                        {tr("Surprends-moi !")}
                                     </button>
                                 )}
                             </div>
@@ -930,8 +927,7 @@ export default function HomeBoard() {
                             {!available.length && !showCooked && (
                                 <div className="lb-empty lb-panel">
                                     <ChefHat size={36} />
-                                    Aucune recette disponible. Lance une
-                                    nouvelle sélection pour commencer.
+                                    {tr("Aucune recette disponible. Lance une nouvelle sélection pour commencer.")}
                                 </div>
                             )}
                         </>
@@ -941,14 +937,13 @@ export default function HomeBoard() {
                             <div className="lb-page-heading lb-section-hero lb-section-shopping mb-4">
                                 <div>
                                     <p className="lb-eyebrow">
-                                        LISTE INTELLIGENTE
+                                        {tr("LISTE INTELLIGENTE")}
                                     </p>
                                     <h1 className="text-3xl font-bold">
-                                        Mes courses
+                                        {tr("Mes courses")}
                                     </h1>
                                     <p className="text-slate-400">
-                                        {remaining} article(s) restant(s) à
-                                        acheter.
+                                        {tr("{count} article(s) restant(s) à acheter.", {count:remaining})}
                                     </p>
                                 </div>
                                 <button
@@ -956,7 +951,7 @@ export default function HomeBoard() {
                                     disabled={!shoppingText}
                                     onClick={() => setShowQr(true)}
                                 >
-                                    Liste sur téléphone · QR
+                                    {tr("Liste sur téléphone · QR")}
                                 </button>
                             </div>
                             <form
@@ -965,7 +960,7 @@ export default function HomeBoard() {
                             >
                                 <input
                                     className="input"
-                                    placeholder="Ex. croquettes, papier toilette…"
+                                    placeholder={tr("Ex. croquettes, papier toilette…")}
                                     value={itemName}
                                     onChange={(e) =>
                                         setItemName(e.target.value)
@@ -973,15 +968,15 @@ export default function HomeBoard() {
                                 />
                                 <button
                                     className="lb-primary"
-                                    aria-label="Ajouter aux courses"
+                                    aria-label={tr("Ajouter aux courses")}
                                 >
                                     <Plus />
                                 </button>
                             </form>
                             <div className="grid gap-4 lg:grid-cols-2">
                                 <Panel
-                                    title="Mes ajouts"
-                                    subtitle="Maison, chats et envies"
+                                    title={tr("Mes ajouts")}
+                                    subtitle={tr("Maison, chats et envies")}
                                 >
                                     <>
                                         {data.shopping.length ? (
@@ -991,7 +986,7 @@ export default function HomeBoard() {
                                                     key={i.id}
                                                 >
                                                     <button
-                                                        aria-label={`Cocher ${i.name}`}
+                                                        aria-label={`${tr("Cocher")} ${i.name}`}
                                                         className={`lb-check ${i.done ? "lb-checked" : ""}`}
                                                         onClick={() =>
                                                             setData((d) => ({
@@ -1021,7 +1016,7 @@ export default function HomeBoard() {
                                                     </span>
                                                     <button
                                                         className="lb-icon"
-                                                        aria-label={`Supprimer ${i.name}`}
+                                                        aria-label={`${tr("Supprimer")} ${i.name}`}
                                                         onClick={() =>
                                                             setData((d) => ({
                                                                 ...d,
@@ -1040,7 +1035,7 @@ export default function HomeBoard() {
                                             ))
                                         ) : (
                                             <p className="text-slate-400">
-                                                Ajoute ce dont tu as besoin.
+                                                {tr("Ajoute ce dont tu as besoin.")}
                                             </p>
                                         )}
                                     </>
@@ -1050,10 +1045,9 @@ export default function HomeBoard() {
                                         <Panel
                                             key={category}
                                             title={
-                                                categoryNames[category] ??
-                                                category
+                                                tr(categoryNames[category] ?? category)
                                             }
-                                            subtitle="Sélection de recettes"
+                                            subtitle={tr("Sélection de recettes")}
                                         >
                                             {generatedItems
                                                 .filter(
@@ -1066,7 +1060,7 @@ export default function HomeBoard() {
                                                         className="lb-row"
                                                     >
                                                         <button
-                                                            aria-label={`Cocher ${i.name}`}
+                                                            aria-label={`${tr("Cocher")} ${i.name}`}
                                                             className={`lb-check ${data.bought.includes(i.id) ? "lb-checked" : ""}`}
                                                             onClick={() =>
                                                                 toggleBought(
@@ -1103,13 +1097,13 @@ export default function HomeBoard() {
                                     >
                                         <button
                                             className="lb-icon ml-auto"
-                                            aria-label="Fermer"
+                                            aria-label={tr("Fermer")}
                                             onClick={() => setShowQr(false)}
                                         >
                                             <X />
                                         </button>
                                         <h2 className="mb-4 text-xl font-bold">
-                                            Scanner ma liste
+                                            {tr("Scanner ma liste")}
                                         </h2>
                                         {shoppingText.length < 1800 ? (
                                             <div className="mx-auto w-fit rounded-xl bg-white p-4">
@@ -1120,12 +1114,11 @@ export default function HomeBoard() {
                                             </div>
                                         ) : (
                                             <p>
-                                                La liste est trop longue pour un
-                                                QR code unique.
+                                                {tr("La liste est trop longue pour un QR code unique.")}
                                             </p>
                                         )}
                                         <textarea
-                                            aria-label="Liste des courses"
+                                            aria-label={tr("Liste des courses")}
                                             readOnly
                                             className="input mt-4 h-32"
                                             value={shoppingText}
@@ -1140,18 +1133,15 @@ export default function HomeBoard() {
                             <div className="lb-page-heading lb-section-hero lb-section-house mb-4">
                                 <div>
                                     <p className="lb-eyebrow">
-                                        ENTRETIEN & ROUTINES
+                                        {tr("ENTRETIEN & ROUTINES")}
                                     </p>
-                                    <h1>Ma maison</h1>
+                                    <h1>{tr("Ma maison")}</h1>
                                     <p>
-                                        Un suivi simple de ton appartement et de
-                                        tes chats.
+                                        {tr("Un suivi simple de ton appartement et de tes chats.")}
                                     </p>
                                 </div>
                                 <span className="lb-counter-pill">
-                                    {pendingTasks.length} à faire ·{" "}
-                                    {data.tasks.length - pendingTasks.length}{" "}
-                                    terminées
+                                    {tr("{count} à faire · {done} terminées", {count:pendingTasks.length,done:data.tasks.length-pendingTasks.length})}
                                 </span>
                             </div>
                             <form
@@ -1160,7 +1150,7 @@ export default function HomeBoard() {
                             >
                                 <input
                                     className="input flex-1 min-w-48"
-                                    placeholder="Nouvelle tâche…"
+                                    placeholder={tr("Nouvelle tâche…")}
                                     value={taskName}
                                     onChange={(e) =>
                                         setTaskName(e.target.value)
@@ -1176,31 +1166,31 @@ export default function HomeBoard() {
                                     {[0, 1, 2, 3, 7, 14, 30, 90].map((n) => (
                                         <option key={n} value={n}>
                                             {n
-                                                ? `Tous les ${n} jours`
-                                                : "Une seule fois"}
+                                                ? tr("Tous les {count} jours", {count:n})
+                                                : tr("Une seule fois")}
                                         </option>
                                     ))}
                                 </select>
                                 <button className="lb-primary flex items-center gap-2">
-                                    <Plus size={18} /> Ajouter
+                                    <Plus size={18} /> {tr("Ajouter")}
                                 </button>
                             </form>
                             <div className="grid gap-4 lg:grid-cols-2">
                                 <Panel
-                                    title="À faire"
-                                    subtitle={`${pendingTasks.length} tâche(s) en attente`}
+                                    title={tr("À faire")}
+                                    subtitle={tr("{count} tâche(s) en attente", {count:pendingTasks.length})}
                                 >
                                     {pendingTasks.length ? (
                                         pendingTasks.map(taskRow)
                                     ) : (
                                         <p className="text-teal-300">
-                                            Tout est fait !
+                                            {tr("Tout est fait !")}
                                         </p>
                                     )}
                                 </Panel>
                                 <Panel
-                                    title="Terminé"
-                                    subtitle="L’historique de tes dernières actions"
+                                    title={tr("Terminé")}
+                                    subtitle={tr("L’historique de tes dernières actions")}
                                 >
                                     {data.tasks
                                         .filter((t) => !due(t, now))
@@ -1230,11 +1220,10 @@ export default function HomeBoard() {
                         <>
                             <div className="lb-page-heading lb-section-hero lb-section-settings mb-4">
                                 <div>
-                                    <p className="lb-eyebrow">CONFIGURATION</p>
-                                    <h1>Paramètres</h1>
+                                    <p className="lb-eyebrow">{tr("CONFIGURATION")}</p>
+                                    <h1>{tr("Paramètres")}</h1>
                                     <p>
-                                        Personnalise LifeBoard et gère ses mises
-                                        à jour.
+                                        {tr("Personnalise LifeBoard et gère ses mises à jour.")}
                                     </p>
                                 </div>
                             </div>
@@ -1268,7 +1257,7 @@ export default function HomeBoard() {
                             </div>
                             <button
                                 className="lb-icon"
-                                aria-label="Fermer"
+                                aria-label={tr("Fermer")}
                                 onClick={() => setDetail(null)}
                             >
                                 <X />
@@ -1285,14 +1274,14 @@ export default function HomeBoard() {
                                     {detail.meal.description}
                                 </p>
                                 <h3 className="mb-2 font-bold text-teal-300">
-                                    Ingrédients
+                                    {tr("Ingrédients")}
                                 </h3>
                                 {detail.ingredients.map((i, n) => (
                                     <div className="lb-row" key={n}>
                                         {i.quantity} {i.unit} {i.name}
                                         {i.from_pantry && (
                                             <span className="ml-auto text-xs text-slate-400">
-                                                Placard
+                                                {tr("Placard")}
                                             </span>
                                         )}
                                     </div>
@@ -1300,7 +1289,7 @@ export default function HomeBoard() {
                             </div>
                             <div>
                                 <h3 className="mb-3 font-bold text-teal-300">
-                                    Préparation
+                                    {tr("Préparation")}
                                 </h3>
                                 {detail.recipe.map((s) => (
                                     <div
@@ -1308,7 +1297,7 @@ export default function HomeBoard() {
                                         key={s.step}
                                     >
                                         <p className="mb-1 text-sm font-bold text-teal-300">
-                                            Étape {s.step}
+                                            {tr("Étape")} {s.step}
                                         </p>
                                         {s.text}
                                     </div>
@@ -1329,15 +1318,15 @@ export default function HomeBoard() {
                                     mealId(plan, detail),
                                 )}
                             >
-                                Garder pour mon prochain repas
+                                {tr("Garder pour mon prochain repas")}
                             </button>
                             <button
                                 className="lb-primary flex-1"
                                 onClick={() => markCooked(detail)}
                             >
                                 {data.cooked.includes(mealId(plan, detail))
-                                    ? "Remettre dans mes choix"
-                                    : "Marquer comme cuisiné"}
+                                    ? tr("Remettre dans mes choix")
+                                    : tr("Marquer comme cuisiné")}
                             </button>
                         </div>
                     </section>

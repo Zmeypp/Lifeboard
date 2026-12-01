@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@/components/i18n/LanguageProvider";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
     Check,
@@ -40,17 +42,18 @@ function RuleButtons({
     onChange: (r: FoodRule | "inherit") => void;
     label: string;
 }) {
+    const { tr } = useI18n();
     return (
         <div
             className="lb-family-rules"
             role="group"
-            aria-label={`Règle ${label}`}
+            aria-label={`${tr("Règle")} ${label}`}
         >
             {(
                 [
-                    { id: "inherit", title: "Hériter", Icon: RotateCcw },
-                    { id: "allow", title: "Autoriser", Icon: Check },
-                    { id: "deny", title: "Exclure", Icon: X },
+                    { id: "inherit", title: tr("Hériter"), Icon: RotateCcw },
+                    { id: "allow", title: tr("Autoriser"), Icon: Check },
+                    { id: "deny", title: tr("Exclure"), Icon: X },
                 ] as const
             ).map(({ id, title, Icon }) => (
                 <button
@@ -69,13 +72,14 @@ function RuleButtons({
     );
 }
 function Status({ rule }: { rule: FoodRule | "mixed" }) {
+    const { tr } = useI18n();
     return (
         <span className={`lb-family-status ${rule}`}>
             {rule === "allow"
-                ? "Autorisé"
+                ? tr("Autorisé")
                 : rule === "deny"
-                  ? "Exclu"
-                  : "Mixte"}
+                  ? tr("Exclu")
+                  : tr("Mixte")}
         </span>
     );
 }
@@ -94,6 +98,7 @@ export default function FamilyRulesPanel({
         onAdd: (name: string) => void,
     ) => ReactNode;
 }) {
+    const { tr, locale } = useI18n();
     const [selected, setSelected] = useState(exclusions[0]?.name ?? "");
     const previousFamilies = useRef(exclusions.map((e) => e.name));
     useEffect(() => {
@@ -215,18 +220,17 @@ export default function FamilyRulesPanel({
     return (
         <section className="lb-panel lg:col-span-2 space-y-4">
             <div>
-                <p className="lb-eyebrow">ALIMENTATION</p>
+                <p className="lb-eyebrow">{tr("ALIMENTATION")}</p>
                 <h2 className="text-2xl font-bold">
                     Exclusions &amp; exceptions
                 </h2>
                 <p className="text-sm text-slate-400">
-                    Une règle pour toute une famille, avec des exceptions par
-                    sous-famille ou produit.
+                    {tr("Une règle pour toute une famille, avec des exceptions par sous-famille ou produit.")}
                 </p>
             </div>
             <div className="lb-family-layout">
                 <aside className="lb-family-column space-y-2">
-                    <h3 className="font-bold">Mes familles</h3>
+                    <h3 className="font-bold">{tr("Mes familles")}</h3>
                     {exclusions.map((e) => (
                         <button
                             key={e.name}
@@ -238,14 +242,14 @@ export default function FamilyRulesPanel({
                                 <span className="text-xs text-slate-400">
                                     {e.mode === "family" &&
                                     e.familyRules?.base === "allow"
-                                        ? "Autorisé par défaut"
+                                        ? tr("Autorisé par défaut")
                                         : e.mode === "fresh"
-                                          ? "Produit brut exclu"
+                                          ? tr("Produit brut exclu")
                                           : e.mode === "avoid"
-                                            ? "À éviter"
+                                            ? tr("À éviter")
                                             : e.mode === "limit"
-                                              ? "Limité"
-                                              : "Exclu par défaut"}
+                                              ? tr("Limité")
+                                              : tr("Exclu par défaut")}
                                 </span>
                             </div>
                             <ChevronRight size={17} />
@@ -263,13 +267,13 @@ export default function FamilyRulesPanel({
                                     </h3>
                                     <p className="text-xs text-slate-400">
                                         {loading
-                                            ? "Chargement du catalogue…"
-                                            : `${visibleGroups.length} sous-famille(s) · ${summary.length} produits à explorer`}
+                                            ? tr("Chargement du catalogue…")
+                                            : tr("{groups} sous-famille(s) · {products} produits à explorer", {groups:visibleGroups.length,products:summary.length})}
                                     </p>
                                 </div>
                                 <button
                                     className="lb-icon"
-                                    aria-label={`Retirer ${current.name}`}
+                                    aria-label={`${tr("Retirer")} ${current.name}`}
                                     onClick={() =>
                                         onChange(
                                             exclusions.filter(
@@ -282,7 +286,7 @@ export default function FamilyRulesPanel({
                                 </button>
                             </div>
                             <p className="text-sm text-slate-400">
-                                Règle générale
+                                {tr("Règle générale")}
                             </p>
                             <div className="grid grid-cols-2 gap-2">
                                 <button
@@ -291,8 +295,8 @@ export default function FamilyRulesPanel({
                                         apply({ ...rules, base: "deny" })
                                     }
                                 >
-                                    <strong>× Exclure par défaut</strong>
-                                    <span>Autoriser les exceptions</span>
+                                    <strong>{tr("× Exclure par défaut")}</strong>
+                                    <span>{tr("Autoriser les exceptions")}</span>
                                 </button>
                                 <button
                                     className={`lb-family-base ${!legacy && rules.base === "allow" ? "active" : ""}`}
@@ -300,17 +304,17 @@ export default function FamilyRulesPanel({
                                         apply({ ...rules, base: "allow" })
                                     }
                                 >
-                                    <strong>✓ Autoriser par défaut</strong>
-                                    <span>Exclure les exceptions</span>
+                                    <strong>{tr("✓ Autoriser par défaut")}</strong>
+                                    <span>{tr("Exclure les exceptions")}</span>
                                 </button>
                             </div>
                             <details className="text-sm rounded-xl border border-white/10 p-2">
                                 <summary className="cursor-pointer text-slate-300">
-                                    Autres modes (préférences souples)
+                                    {tr("Autres modes (préférences souples)")}
                                 </summary>
                                 <div className="mt-2 space-y-2">
                                     <select
-                                        aria-label="Mode d’exclusion"
+                                        aria-label={tr("Mode d’exclusion")}
                                         className="lb-select w-full"
                                         value={legacy ? current.mode : "family"}
                                         onChange={(e) => {
@@ -321,19 +325,19 @@ export default function FamilyRulesPanel({
                                         }}
                                     >
                                         <option value="family">
-                                            Règles par famille
+                                            {tr("Règles par famille")}
                                         </option>
                                         <option value="fresh">
-                                            Éviter le produit brut
+                                            {tr("Éviter le produit brut")}
                                         </option>
-                                        <option value="limit">Limiter</option>
+                                        <option value="limit">{tr("Limiter")}</option>
                                         <option value="avoid">
-                                            Éviter si possible
+                                            {tr("Éviter si possible")}
                                         </option>
                                     </select>
                                     {current.mode === "limit" && (
                                         <label>
-                                            Maximum de recettes{" "}
+                                            {tr("Maximum de recettes")}{" "}
                                             <input
                                                 className="input"
                                                 type="number"
@@ -397,18 +401,15 @@ export default function FamilyRulesPanel({
                             </details>
                             {legacy ? (
                                 <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">
-                                    Ton ancien mode est conservé. Choisis une
-                                    règle générale ci-dessus pour passer à la
-                                    gestion détaillée des sous-familles.
+                                    {tr("Ton ancien mode est conservé. Choisis une règle générale ci-dessus pour passer à la gestion détaillée des sous-familles.")}
                                 </p>
                             ) : (
                                 <>
                                     <div className="rounded-xl border border-sky-400/20 bg-sky-500/10 p-3 text-sm text-sky-100">
                                         {rules.base === "deny"
-                                            ? `Tout produit de la famille ${family} est exclu par défaut, même s’il n’est pas encore recensé.`
-                                            : `Tout produit de la famille ${family} est autorisé par défaut, sauf exclusion explicite.`}{" "}
-                                        Les règles individuelles sont
-                                        prioritaires.
+                                            ? tr("Tout produit de la famille {family} est exclu par défaut, même s’il n’est pas encore recensé.", {family})
+                                            : tr("Tout produit de la famille {family} est autorisé par défaut, sauf exclusion explicite.", {family})}{" "}
+                                        {tr("Les règles individuelles sont prioritaires.")}
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Search
@@ -417,8 +418,8 @@ export default function FamilyRulesPanel({
                                         />
                                         <input
                                             className="input"
-                                            aria-label="Rechercher dans la famille"
-                                            placeholder="Ex. gyozas, jambon…"
+                                            aria-label={tr("Rechercher dans la famille")}
+                                            placeholder={tr("Ex. gyozas, jambon…")}
                                             value={query}
                                             onChange={(e) =>
                                                 setQuery(e.target.value)
@@ -427,7 +428,7 @@ export default function FamilyRulesPanel({
                                         {query && (
                                             <button
                                                 className="lb-icon"
-                                                aria-label="Effacer la recherche"
+                                                aria-label={tr("Effacer la recherche")}
                                                 onClick={() => setQuery("")}
                                             >
                                                 <X size={17} />
@@ -453,17 +454,17 @@ export default function FamilyRulesPanel({
                                         >
                                             {opened.length ===
                                             visibleGroups.length
-                                                ? "Tout replier"
-                                                : "Tout déplier"}
+                                                ? tr("Tout replier")
+                                                : tr("Tout déplier")}
                                         </button>
                                     </div>
                                     <div className="flex flex-wrap gap-3 text-xs text-slate-400">
-                                        <span>↺ Hériter</span>
+                                        <span>{tr("↺ Hériter")}</span>
                                         <span className="text-emerald-300">
-                                            ✓ Autoriser
+                                            {tr("✓ Autoriser")}
                                         </span>
                                         <span className="text-rose-300">
-                                            × Exclure
+                                            {tr("× Exclure")}
                                         </span>
                                     </div>
                                     {visibleGroups.map((g) => {
@@ -533,7 +534,7 @@ export default function FamilyRulesPanel({
                                                         )}
                                                         <div>
                                                             <strong>
-                                                                {g.label}
+                                                                {tr(g.label)}
                                                             </strong>
                                                             <span className="block text-xs text-slate-400">
                                                                 {g.items.length}{" "}
@@ -544,7 +545,7 @@ export default function FamilyRulesPanel({
                                                     </button>
                                                     <Status rule={effective} />
                                                     <RuleButtons
-                                                        label={g.label}
+                                                        label={tr(g.label)}
                                                         value={
                                                             rules.groups[
                                                                 g.id
@@ -558,7 +559,7 @@ export default function FamilyRulesPanel({
                                                 {isOpen && (
                                                     <div className="px-3 pb-2">
                                                         <p className="text-xs text-slate-400 mb-2">
-                                                            {g.description}
+                                                            {tr(g.description)}
                                                         </p>
                                                         {hits
                                                             .slice(0, limit)
@@ -594,14 +595,14 @@ export default function FamilyRulesPanel({
                                                                             </p>
                                                                             <p className="text-xs text-slate-500">
                                                                                 {override
-                                                                                    ? "Règle individuelle"
+                                                                                    ? tr("Règle individuelle")
                                                                                     : rules
                                                                                             .groups[
                                                                                             g
                                                                                                 .id
                                                                                         ]
-                                                                                      ? "Hérité de la sous-famille"
-                                                                                      : "Hérité de la règle générale"}
+                                                                                      ? tr("Hérité de la sous-famille")
+                                                                                      : tr("Hérité de la règle générale")}
                                                                             </p>
                                                                         </div>
                                                                         <Status
@@ -646,7 +647,7 @@ export default function FamilyRulesPanel({
                                                                     )
                                                                 }
                                                             >
-                                                                Afficher{" "}
+                                                                {tr("Afficher")}{" "}
                                                                 {Math.min(
                                                                     30,
                                                                     hits.length -
@@ -662,13 +663,12 @@ export default function FamilyRulesPanel({
                                     })}
                                     {loading && (
                                         <p className="text-sm text-slate-400">
-                                            Recherche des sous-familles…
+                                            {tr("Recherche des sous-familles…")}
                                         </p>
                                     )}
                                     {!loading && !summary.length && (
                                         <p className="text-sm text-slate-400">
-                                            Aucun produit recensé ; la règle
-                                            générale reste applicable.
+                                            {tr("Aucun produit recensé ; la règle générale reste applicable.")}
                                         </p>
                                     )}
                                     {addProduct(
@@ -683,45 +683,44 @@ export default function FamilyRulesPanel({
                                             ),
                                     )}
                                     <p className="text-xs text-slate-500">
-                                        Classification indicative issue du
-                                        catalogue.{" "}
+                                        {tr("Classification indicative issue du catalogue.")}{" "}
                                         {catalog === "complete"
-                                            ? "Open Food Facts · copie locale"
+                                            ? tr("Open Food Facts · copie locale")
                                             : catalog === "partial"
-                                              ? "Catalogue partiel"
+                                              ? tr("Catalogue partiel")
                                               : catalog === "fallback"
-                                                ? "Suggestions de secours"
-                                                : "Chargement…"}
+                                                ? tr("Suggestions de secours")
+                                                : tr("Chargement…")}
                                     </p>
                                 </>
                             )}
                         </div>
                         <details className="lb-family-column lb-family-summary space-y-3">
                             <summary className="font-bold cursor-pointer">
-                                Résumé des règles · {family}
+                                {tr("Résumé des règles")} · {family}
                             </summary>
                             <h3 className="text-xl font-bold">{family}</h3>
                             {!legacy ? (
                                 <>
                                     <div className="lb-family-metric">
-                                        <span>Produits autorisés</span>
+                                        <span>{tr("Produits autorisés")}</span>
                                         <b className="text-emerald-300">
                                             {allowed}
                                         </b>
                                     </div>
                                     <div className="lb-family-metric">
-                                        <span>Produits exclus</span>
+                                        <span>{tr("Produits exclus")}</span>
                                         <b className="text-rose-300">
                                             {summary.length - allowed}
                                         </b>
                                     </div>
                                     <h4 className="font-bold text-sm">
-                                        ✓ Autorisations
+                                        {tr("✓ Autorisations")}
                                     </h4>
                                     <div className="flex flex-wrap gap-1">
                                         {[
                                             ...groupAllows.map(
-                                                (s) => `${s} (famille)`,
+                                                (s) => `${tr(s)} (${tr("famille")})`,
                                             ),
                                             ...productAllows,
                                         ].map((s) => (
@@ -735,17 +734,17 @@ export default function FamilyRulesPanel({
                                         {!groupAllows.length &&
                                             !productAllows.length && (
                                                 <span className="text-xs text-slate-400">
-                                                    Aucune règle spécifique
+                                                    {tr("Aucune règle spécifique")}
                                                 </span>
                                             )}
                                     </div>
                                     <h4 className="font-bold text-sm">
-                                        × Exclusions spécifiques
+                                        {tr("× Exclusions spécifiques")}
                                     </h4>
                                     <div className="flex flex-wrap gap-1">
                                         {[
                                             ...groupDenies.map(
-                                                (s) => `${s} (famille)`,
+                                                (s) => `${tr(s)} (${tr("famille")})`,
                                             ),
                                             ...productDenies,
                                         ].map((s) => (
@@ -759,14 +758,14 @@ export default function FamilyRulesPanel({
                                         {!groupDenies.length &&
                                             !productDenies.length && (
                                                 <span className="text-xs text-slate-400">
-                                                    Aucune règle spécifique
+                                                    {tr("Aucune règle spécifique")}
                                                 </span>
                                             )}
                                     </div>
                                 </>
                             ) : (
                                 <p className="text-sm text-slate-400">
-                                    Mode existant conservé : {current.mode}.
+                                    {tr("Mode existant conservé")} : {current.mode}.
                                 </p>
                             )}
                             <button
@@ -775,8 +774,8 @@ export default function FamilyRulesPanel({
                             >
                                 <SlidersHorizontal size={17} />{" "}
                                 {showPrompt
-                                    ? "Masquer"
-                                    : "Aperçu des règles IA"}
+                                    ? tr("Masquer")
+                                    : tr("Aperçu des règles IA")}
                             </button>
                             {showPrompt && (
                                 <pre className="whitespace-pre-wrap break-words rounded-xl bg-slate-950/60 p-3 text-xs text-slate-300">
@@ -787,18 +786,18 @@ export default function FamilyRulesPanel({
                                                 e.familyRules
                                             ) {
                                                 const r = e.familyRules;
-                                                return `${e.name} : ${r.base === "deny" ? "exclure" : "autoriser"} par défaut.\n${Object.entries(
+                                                return `${e.name} : ${tr(r.base === "deny" ? "exclure" : "autoriser")} ${tr("par défaut")}.\n${Object.entries(
                                                     r.groups,
                                                 )
                                                     .map(
                                                         ([id, v]) =>
-                                                            `• ${foodGroups.find((g) => g.id === id)?.label ?? id} : ${v === "allow" ? "autoriser" : "exclure"}`,
+                                                            `• ${foodGroups.find((g) => g.id === id)?.label ?? id} : ${tr(v === "allow" ? "autoriser" : "exclure")}`,
                                                     )
                                                     .join(
                                                         "\n",
-                                                    )}\n${r.products.map((p) => `• ${p.name} : ${p.rule === "allow" ? "autoriser" : "exclure"}`).join("\n")}`;
+                                                    )}\n${r.products.map((p) => `• ${p.name} : ${tr(p.rule === "allow" ? "autoriser" : "exclure")}`).join("\n")}`;
                                             }
-                                            return `${e.name} : ${e.mode === "total" ? "exclusion totale" : e.mode === "except" ? "exclure sauf " + e.exceptions.join(", ") : e.mode}`;
+                                            return `${e.name} : ${e.mode === "total" ? tr("exclusion totale") : e.mode === "except" ? tr("exclure sauf") + " " + e.exceptions.join(", ") : e.mode}`;
                                         })
                                         .join("\n\n")}
                                 </pre>
@@ -808,7 +807,7 @@ export default function FamilyRulesPanel({
                 ) : (
                     <div className="lb-family-editor">
                         <p className="text-slate-400">
-                            Ajoute une famille pour commencer.
+                            {tr("Ajoute une famille pour commencer.")}
                         </p>
                     </div>
                 )}

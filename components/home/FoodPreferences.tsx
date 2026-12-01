@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@/components/i18n/LanguageProvider";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -41,6 +43,7 @@ function SearchAdd({
     kind?: "ingredient" | "dish" | "exception";
     family?: string;
 }) {
+    const { tr } = useI18n();
     const [q, setQ] = useState("");
     const [open, setOpen] = useState(false);
     const [height, setHeight] = useState<number | null>(null);
@@ -152,7 +155,7 @@ function SearchAdd({
                                 <h3 className="font-bold">{label}</h3>
                                 <button
                                     className="lb-icon"
-                                    aria-label="Fermer la recherche"
+                                    aria-label={tr("Fermer la recherche")}
                                     onClick={() => setOpen(false)}
                                 >
                                     <X size={20} />
@@ -176,7 +179,7 @@ function SearchAdd({
                                 />
                                 <button
                                     className="lb-primary shrink-0"
-                                    aria-label={`Ajouter ${label}`}
+                                    aria-label={`${tr("Ajouter")} ${label}`}
                                     disabled={!q.trim()}
                                     onClick={() => add(q)}
                                 >
@@ -201,21 +204,21 @@ function SearchAdd({
                                 {!found.length && (
                                     <p className="p-3 text-sm text-slate-400">
                                         {loading
-                                            ? "Chargement du catalogue alimentaire…"
-                                            : "Aucune suggestion. Tu peux ajouter ton propre terme avec le bouton +."}
+                                            ? tr("Chargement du catalogue alimentaire…")
+                                            : tr("Aucune suggestion. Tu peux ajouter ton propre terme avec le bouton +.")}
                                     </p>
                                 )}
                             </div>
                             <p className="lb-city-credit text-[10px] text-slate-400">
                                 {loading
-                                    ? "Recherche dans le catalogue…"
+                                    ? tr("Recherche dans le catalogue…")
                                     : catalog === "complete"
-                                      ? "Catalogue Open Food Facts en cache local"
+                                      ? tr("Catalogue Open Food Facts en cache local")
                                       : catalog === "partial"
-                                        ? "Catalogue partiel disponible"
+                                        ? tr("Catalogue partiel disponible")
                                         : catalog === "fallback"
-                                          ? "Suggestions de secours · catalogue indisponible"
-                                          : "Suggestions alimentaires"}{" "}
+                                          ? tr("Suggestions de secours · catalogue indisponible")
+                                          : tr("Suggestions alimentaires")}{" "}
                                 ·{" "}
                                 <a
                                     href="https://world.openfoodfacts.org"
@@ -241,29 +244,29 @@ const modes: {
 }[] = [
     {
         value: "total",
-        label: "Exclusion totale",
+        label: tr("Exclusion totale"),
         description: "Toutes les formes et dérivés de cet aliment.",
     },
     {
         value: "fresh",
-        label: "Éviter le produit brut",
+        label: tr("Éviter le produit brut"),
         description:
             "Toutes les découpes et préparations à base de produit brut ; dérivés et charcuteries autorisés sauf mention contraire.",
     },
     {
         value: "limit",
-        label: "Limiter",
+        label: tr("Limiter"),
         description: "Nombre maximal de recettes contenant cet aliment.",
     },
     {
         value: "except",
-        label: "Exclure sauf exceptions",
+        label: tr("Exclure sauf exceptions"),
         description:
             "Toute la famille est exclue, sauf les produits explicitement autorisés.",
     },
     {
         value: "avoid",
-        label: "Éviter si possible",
+        label: tr("Éviter si possible"),
         description: "Préférence souple, pas une interdiction.",
     },
 ];
@@ -276,6 +279,7 @@ export default function FoodPreferences({
     onChange: (p: Prefs) => void;
     onGenerate: () => void;
 }) {
+    const { tr } = useI18n();
     const set = (patch: Partial<Prefs>) => onChange({ ...value, ...patch });
     const [tab, setTab] = useState<
         "wishes" | "rules" | "generation" | "equipment"
@@ -283,26 +287,26 @@ export default function FoodPreferences({
     const sections = [
         {
             id: "wishes",
-            label: "Mes envies",
-            detail: `${value.wishes.length} en attente`,
+            label: tr("Mes envies"),
+            detail: tr("{count} en attente", {count:value.wishes.length}),
             icon: Heart,
         },
         {
             id: "rules",
-            label: "Exclusions",
-            detail: `${value.exclusions.length} familles`,
+            label: tr("Exclusions"),
+            detail: tr("{count} familles", {count:value.exclusions.length}),
             icon: ShieldCheck,
         },
         {
             id: "generation",
-            label: "Recettes",
-            detail: `${value.count} plats · ${value.budget} €`,
+            label: tr("Recettes"),
+            detail: tr("{count} plats · {budget} €", {count:value.count,budget:value.budget}),
             icon: SlidersHorizontal,
         },
         {
             id: "equipment",
-            label: "Ma cuisine",
-            detail: `${value.equipment.length} équipements`,
+            label: tr("Ma cuisine"),
+            detail: tr("{count} équipements", {count:value.equipment.length}),
             icon: ChefHat,
         },
     ] as const;
@@ -323,23 +327,22 @@ export default function FoodPreferences({
             <div className="lb-page-heading lb-food-hero mb-4">
                 <div>
                     <p className="lb-eyebrow">
-                        À TABLE · TON ASSISTANT CUISINE
+                        {tr("À TABLE · TON ASSISTANT CUISINE")}
                     </p>
-                    <h1>À ton goût.</h1>
+                    <h1>{tr("À ton goût.")}</h1>
                     <p>
-                        Tes envies, tes règles, ta cuisine. LifeBoard s’adapte à
-                        toi.
+                        {tr("Tes envies, tes règles, ta cuisine. LifeBoard s’adapte à toi.")}
                     </p>
                 </div>
                 <button
                     className="lb-primary flex items-center gap-2"
                     onClick={onGenerate}
                 >
-                    <Sparkles size={18} /> Aller à la cuisine{" "}
+                    <Sparkles size={18} /> {tr("Aller à la cuisine")}{" "}
                     <ArrowRight size={17} />
                 </button>
             </div>
-            <nav className="lb-food-tabs" aria-label="Préférences alimentaires">
+            <nav className="lb-food-tabs" aria-label={tr("Préférences alimentaires")}>
                 {sections.map((s) => (
                     <button
                         key={s.id}
@@ -361,33 +364,32 @@ export default function FoodPreferences({
                 {tab === "generation" && (
                     <section className="lb-panel space-y-3">
                         <h2 className="flex items-center gap-2 text-xl font-bold">
-                            <SlidersHorizontal size={22} /> Paramètres de
-                            génération
+                            <SlidersHorizontal size={22} /> {tr("Paramètres de génération")}
                         </h2>
                         <div className="grid grid-cols-2 gap-3">
                             {(
                                 [
                                     {
                                         key: "budget",
-                                        label: "Budget total (€)",
+                                        label: tr("Budget total (€)"),
                                         min: 1,
                                         max: 1000,
                                     },
                                     {
                                         key: "count",
-                                        label: "Nombre de recettes",
+                                        label: tr("Nombre de recettes"),
                                         min: 1,
                                         max: 14,
                                     },
                                     {
                                         key: "portions",
-                                        label: "Portions par défaut",
+                                        label: tr("Portions par défaut"),
                                         min: 1,
                                         max: 12,
                                     },
                                     {
                                         key: "maxMinutes",
-                                        label: "Temps maximal (min)",
+                                        label: tr("Temps maximal (min)"),
                                         min: 5,
                                         max: 240,
                                     },
@@ -418,7 +420,7 @@ export default function FoodPreferences({
                             ))}
                         </div>
                         <label className="text-sm text-slate-400 block">
-                            Difficulté
+                            {tr("Difficulté")}
                             <select
                                 className="lb-select mt-1 w-full"
                                 value={value.difficulty}
@@ -429,9 +431,9 @@ export default function FoodPreferences({
                                     })
                                 }
                             >
-                                <option value="easy">Facile</option>
-                                <option value="medium">Intermédiaire</option>
-                                <option value="hard">Avancée</option>
+                                <option value="easy">{tr("Facile")}</option>
+                                <option value="medium">{tr("Intermédiaire")}</option>
+                                <option value="hard">{tr("Avancée")}</option>
                             </select>
                         </label>
                         <label className="flex gap-2 items-center">
@@ -442,28 +444,23 @@ export default function FoodPreferences({
                                     set({ meatRequired: e.target.checked })
                                 }
                             />{" "}
-                            Viande obligatoire dans chaque plat
+                            {tr("Viande obligatoire dans chaque plat")}
                         </label>
                         <p className="text-xs text-slate-400">
-                            Les portions peuvent être ajustées individuellement
-                            avant chaque génération. Les recettes restent sans
-                            jour imposé.
+                            {tr("Les portions peuvent être ajustées individuellement avant chaque génération. Les recettes restent sans jour imposé.")}
                         </p>
                     </section>
                 )}
                 {tab === "wishes" && (
                     <section className="lb-panel lb-wishes-panel space-y-4">
                         <h2 className="flex items-center gap-2 text-xl font-bold">
-                            <Heart size={22} className="text-rose-300" /> Mes
-                            envies
+                            <Heart size={22} className="text-rose-300" /> {tr("Mes envies")}
                         </h2>
                         <p className="text-sm text-slate-400">
-                            Pour ta prochaine sélection, par exemple des crêpes
-                            salées. Tu pourras choisir à quelle recette et
-                            combien de portions.
+                            {tr("Pour ta prochaine sélection, par exemple des crêpes salées. Tu pourras choisir à quelle recette et combien de portions.")}
                         </p>
                         <SearchAdd
-                            label="Une envie de plat…"
+                            label={tr("Une envie de plat…")}
                             kind="dish"
                             options={wishSuggestions}
                             existing={value.wishes}
@@ -492,18 +489,16 @@ export default function FoodPreferences({
                                 <Heart size={30} />
                                 <div>
                                     <strong>
-                                        Qu’est-ce qui te ferait plaisir ?
+                                        {tr("Qu’est-ce qui te ferait plaisir ?")}
                                     </strong>
                                     <p>
-                                        Ajoute une envie : elle sera disponible
-                                        à la prochaine génération.
+                                        {tr("Ajoute une envie : elle sera disponible à la prochaine génération.")}
                                     </p>
                                 </div>
                             </div>
                         )}
                         <p className="text-xs text-slate-400">
-                            Les envies utilisées sont retirées après une
-                            génération réussie. Les autres restent en attente.
+                            {tr("Les envies utilisées sont retirées après une génération réussie. Les autres restent en attente.")}
                         </p>
                     </section>
                 )}
@@ -513,7 +508,7 @@ export default function FoodPreferences({
                         onChange={(exclusions) => set({ exclusions })}
                         addControl={
                             <SearchAdd
-                                label="Ajouter une famille"
+                                label={tr("Ajouter une famille")}
                                 options={ingredientSuggestions}
                                 existing={value.exclusions.map((e) => e.name)}
                                 onAdd={(name) =>
@@ -538,7 +533,7 @@ export default function FoodPreferences({
                         }
                         addProduct={(family, existing, onAdd) => (
                             <SearchAdd
-                                label={`Ajouter un produit pour ${family}`}
+                                label={tr("Ajouter un produit pour {family}", {family})}
                                 kind="exception"
                                 family={family}
                                 existing={existing}
@@ -550,12 +545,10 @@ export default function FoodPreferences({
                 {tab === "equipment" && (
                     <section className="lb-panel space-y-3">
                         <h2 className="flex items-center gap-2 text-xl font-bold">
-                            <ChefHat size={22} /> Équipements disponibles
+                            <ChefHat size={22} /> {tr("Équipements disponibles")}
                         </h2>
                         <p className="text-sm text-slate-400">
-                            Coche uniquement ce que tu possèdes. Si rien n’est
-                            sélectionné, aucune restriction d’équipement n’est
-                            ajoutée.
+                            {tr("Coche uniquement ce que tu possèdes. Si rien n’est sélectionné, aucune restriction d’équipement n’est ajoutée.")}
                         </p>
                         <div className="grid grid-cols-2 gap-2">
                             {equipmentOptions.map((e) => (
@@ -583,13 +576,13 @@ export default function FoodPreferences({
                                             />
                                         )}
                                     </span>
-                                    <span className="text-sm">{e}</span>
+                                    <span className="text-sm">{tr(e)}</span>
                                 </button>
                             ))}
                         </div>
-                        <h3 className="font-bold mt-4">Aliments préférés</h3>
+                        <h3 className="font-bold mt-4">{tr("Aliments préférés")}</h3>
                         <SearchAdd
-                            label="Un aliment préféré…"
+                            label={tr("Un aliment préféré…")}
                             options={ingredientSuggestions}
                             existing={value.favorites}
                             onAdd={(s) =>
@@ -630,6 +623,7 @@ export function GenerationSetup({
     onClose: () => void;
     onConfirm: (slots: RecipeSlot[]) => void;
 }) {
+    const { tr } = useI18n();
     const [slots, setSlots] = useState(() => defaultSlots(preferences));
     const [catalog, setCatalog] = useState<WishCatalog>({});
     const [loadingCatalog, setLoadingCatalog] = useState(false);
@@ -682,21 +676,20 @@ export function GenerationSetup({
                 className="lb-panel flex flex-col max-h-[92dvh] w-full max-w-3xl overflow-hidden"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Configurer la sélection"
+                aria-label={tr("Configurer la sélection")}
             >
                 <div className="flex justify-between gap-3 mb-3">
                     <div>
                         <h2 className="text-2xl font-bold">
-                            Configurer ta sélection
+                            {tr("Configurer ta sélection")}
                         </h2>
                         <p className="text-slate-400 text-sm">
-                            {preferences.count} recettes libres · budget{" "}
-                            {preferences.budget} € · sans jour attribué
+                            {tr("{count} recettes libres · budget {budget} € · sans jour attribué", {count:preferences.count,budget:preferences.budget})}
                         </p>
                     </div>
                     <button
                         className="lb-icon"
-                        aria-label="Fermer"
+                        aria-label={tr("Fermer")}
                         onClick={onClose}
                     >
                         <X />
@@ -708,20 +701,18 @@ export function GenerationSetup({
                     {...scroll}
                 >
                     <p className="text-sm text-teal-300">
-                        Choisis les portions de chaque recette. Pour un invité,
-                        mets 4 portions sur le plat souhaité et associe
-                        éventuellement une envie.
+                        {tr("Choisis les portions de chaque recette. Pour un invité, mets 4 portions sur le plat souhaité et associe éventuellement une envie.")}
                     </p>
                     {slots.map((s, i) => (
                         <div className="lb-recipe-setup rounded-xl p-3" key={i}>
                             <div className="flex flex-wrap items-center gap-3">
                                 <strong className="min-w-24">
-                                    Recette {i + 1}
+                                    {tr("Recette")} {i + 1}
                                 </strong>
                                 <label className="flex items-center gap-2 text-sm">
-                                    Portions
+                                    {tr("Portions")}
                                     <select
-                                        aria-label={`Portions recette ${i + 1}`}
+                                        aria-label={`${tr("Portions")} · ${tr("Recette")} ${i + 1}`}
                                         className="lb-select"
                                         value={s.portions}
                                         onChange={(e) =>
@@ -741,14 +732,14 @@ export function GenerationSetup({
                                     </select>
                                 </label>
                                 <select
-                                    aria-label={`Envie recette ${i + 1}`}
+                                    aria-label={`${tr("Envie")} · ${tr("Recette")} ${i + 1}`}
                                     className="lb-select flex-1 min-w-40"
                                     value={s.wish}
                                     onChange={(e) =>
                                         edit(i, { wish: e.target.value })
                                     }
                                 >
-                                    <option value="">Idée libre de l’IA</option>
+                                    <option value="">{tr("Idée libre de l’IA")}</option>
                                     {preferences.wishes.map((w) => (
                                         <option
                                             key={w}
@@ -780,14 +771,13 @@ export function GenerationSetup({
                     {preferences.wishes.length >
                         slots.filter((s) => s.wish).length && (
                         <p className="text-xs text-amber-300">
-                            Les envies non associées ne seront pas demandées
-                            dans cette sélection.
+                            {tr("Les envies non associées ne seront pas demandées dans cette sélection.")}
                         </p>
                     )}
                 </div>
                 <div className="flex gap-3 mt-4">
                     <button className="lb-secondary flex-1" onClick={onClose}>
-                        Annuler
+                        {tr("Annuler")}
                     </button>
                     <button
                         className="lb-primary flex-1"
@@ -795,8 +785,8 @@ export function GenerationSetup({
                         onClick={() => onConfirm(slots)}
                     >
                         {hasWish && loadingCatalog
-                            ? "Vérification des envies…"
-                            : `Générer ${slots.length} recettes`}
+                            ? tr("Vérification des envies…")
+                            : tr("Générer {count} recettes", {count:slots.length})}
                     </button>
                 </div>
             </section>

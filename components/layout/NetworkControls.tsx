@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/components/i18n/LanguageProvider";
 import { useEffect, useRef, useState } from "react";
 import { Wifi as WifiIcon, WifiOff, LoaderCircle } from "lucide-react";
 import { localSystem } from "@/lib/localSystemClient";
@@ -24,6 +25,7 @@ export default function NetworkControls({
 }: {
     onRefresh: () => void;
 }) {
+    const { tr } = useI18n();
     const [networks, setNetworks] = useState<Wifi[]>([]);
     const [profiles, setProfiles] = useState<Profile[]>([]);
     const [selected, setSelected] = useState<Wifi | null>(null);
@@ -88,8 +90,8 @@ export default function NetworkControls({
             setPassword("");
             setMessage(
                 next.enabled
-                    ? "Wi-Fi activé. Reconnexion automatique au réseau enregistré si disponible."
-                    : "Wi-Fi désactivé. LifeBoard reste accessible sur localhost.",
+                    ? tr("Wi-Fi activé. Reconnexion automatique au réseau enregistré si disponible.")
+                    : tr("Wi-Fi désactivé. LifeBoard reste accessible sur localhost."),
             );
             onRefresh();
         } catch (e) {
@@ -123,7 +125,7 @@ export default function NetworkControls({
     async function connect(network: Wifi, useSaved = false) {
         if (changingRadio.current || busy) return;
         setBusy(true);
-        setMessage("Connexion en cours…");
+        setMessage(tr("Connexion en cours…"));
         try {
             await localSystem("/wifi/connect", {
                 ssid: network.ssid,
@@ -133,7 +135,7 @@ export default function NetworkControls({
             setSavedFailed(false);
             onRefresh();
             await scan();
-            setMessage("Connexion Wi-Fi établie.");
+            setMessage(tr("Connexion Wi-Fi établie."));
         } catch (e) {
             setMessage(String(e));
             if (useSaved) setSavedFailed(true);
@@ -147,7 +149,7 @@ export default function NetworkControls({
             !profile ||
             changingRadio.current ||
             !window.confirm(
-                "Appliquer les réglages ? La connexion peut être interrompue quelques instants.",
+                tr("Appliquer les réglages ? La connexion peut être interrompue quelques instants."),
             )
         )
             return;
@@ -155,7 +157,7 @@ export default function NetworkControls({
         setMessage("");
         try {
             await localSystem("/network/configure", profile);
-            setMessage("Configuration appliquée.");
+            setMessage(tr("Configuration appliquée."));
             onRefresh();
         } catch (e) {
             setMessage(String(e));
@@ -165,10 +167,9 @@ export default function NetworkControls({
     }
     return (
         <div className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
-            <h3 className="font-bold">Configurer le réseau dans LifeBoard</h3>
+            <h3 className="font-bold">{tr("Configurer le réseau dans LifeBoard")}</h3>
             <p className="text-sm text-slate-400">
-                Wi-Fi, DHCP, IPv4 statique et DNS. Les paramètres sont appliqués
-                par NetworkManager.
+                {tr("Wi-Fi, DHCP, IPv4 statique et DNS. Les paramètres sont appliqués par NetworkManager.")}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-950/30 p-3">
                 <div className="flex items-center gap-3">
@@ -187,12 +188,12 @@ export default function NetworkControls({
                         <h4 className="font-bold">Wi-Fi</h4>
                         <p className="text-xs text-slate-400">
                             {radioError
-                                ? "État à vérifier"
+                                ? tr("État à vérifier")
                                 : radio
                                   ? radio.enabled
-                                      ? "Activé"
-                                      : "Désactivé"
-                                  : "Vérification…"}
+                                      ? tr("Activé")
+                                      : tr("Désactivé")
+                                  : tr("Vérification…")}
                         </p>
                     </div>
                 </div>
@@ -209,18 +210,17 @@ export default function NetworkControls({
                     {radioBusy ? (
                         <span className="flex items-center gap-2">
                             <LoaderCircle className="animate-spin" size={17} />{" "}
-                            Patiente…
+                            {tr("Patiente…")}
                         </span>
                     ) : radio?.enabled ? (
-                        "Arrêter le Wi-Fi"
+                        tr("Arrêter le Wi-Fi")
                     ) : (
-                        "Activer le Wi-Fi"
+                        tr("Activer le Wi-Fi")
                     )}
                 </button>
                 {radio && !radio.hardwareEnabled && (
                     <p className="w-full text-xs text-amber-300">
-                        Le Wi-Fi est bloqué ou indisponible au niveau du
-                        matériel.
+                        {tr("Le Wi-Fi est bloqué ou indisponible au niveau du matériel.")}
                     </p>
                 )}
                 {radioError && (
@@ -235,8 +235,8 @@ export default function NetworkControls({
                 onClick={() => void scan()}
             >
                 {busy
-                    ? "Veuillez patienter…"
-                    : "Afficher les réseaux et profils"}
+                    ? tr("Veuillez patienter…")
+                    : tr("Afficher les réseaux et profils")}
             </button>
             {message && (
                 <p role="status" className="text-sm text-amber-200">
@@ -251,7 +251,7 @@ export default function NetworkControls({
                     onClick={() => {
                         if (n.active) {
                             setSelected(null);
-                            setMessage("Ce réseau est déjà connecté.");
+                            setMessage(tr("Ce réseau est déjà connecté."));
                             return;
                         }
                         setSelected(n);
@@ -263,9 +263,9 @@ export default function NetworkControls({
                     <span>
                         {n.ssid}{" "}
                         {n.active
-                            ? "· Connecté"
+                            ? tr("· Connecté")
                             : n.saved
-                              ? "· Enregistré"
+                              ? tr("· Enregistré")
                               : ""}
                     </span>
                     <span>
@@ -282,7 +282,7 @@ export default function NetworkControls({
                             className="input"
                             type="password"
                             autoComplete="off"
-                            placeholder="Mot de passe Wi-Fi"
+                            placeholder={tr("Mot de passe Wi-Fi")}
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                         />
@@ -292,7 +292,7 @@ export default function NetworkControls({
                         disabled={busy || radioBusy}
                         onClick={() => void connect(selected)}
                     >
-                        Se connecter
+                        {tr("Se connecter")}
                     </button>
                 </div>
             )}
@@ -309,13 +309,13 @@ export default function NetworkControls({
                         })
                     }
                 >
-                    Modifier {p.name}
+                    {tr("Modifier")} {p.name}
                 </button>
             ))}
             {profile && (
                 <div className="space-y-2">
                     <label className="block text-sm">
-                        Mode IPv4
+                        {tr("Mode IPv4")}
                         <select
                             className="lb-select mt-1 w-full"
                             value={profile.method}
@@ -326,14 +326,14 @@ export default function NetworkControls({
                                 })
                             }
                         >
-                            <option value="auto">Automatique (DHCP)</option>
-                            <option value="manual">Statique</option>
+                            <option value="auto">{tr("Automatique (DHCP)")}</option>
+                            <option value="manual">{tr("Statique")}</option>
                         </select>
                     </label>
                     {profile.method === "manual" && (
                         <>
                             <input
-                                aria-label="Adresse IPv4"
+                                aria-label={tr("Adresse IPv4")}
                                 className="input"
                                 placeholder="192.168.1.20/24"
                                 value={profile.address}
@@ -345,7 +345,7 @@ export default function NetworkControls({
                                 }
                             />
                             <input
-                                aria-label="Passerelle"
+                                aria-label={tr("Passerelle")}
                                 className="input"
                                 placeholder="192.168.1.1"
                                 value={profile.gateway}
@@ -374,7 +374,7 @@ export default function NetworkControls({
                         disabled={busy || radioBusy}
                         onClick={() => void save()}
                     >
-                        Appliquer les réglages
+                        {tr("Appliquer les réglages")}
                     </button>
                 </div>
             )}

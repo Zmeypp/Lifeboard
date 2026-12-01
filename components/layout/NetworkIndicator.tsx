@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/i18n/LanguageProvider";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -52,6 +54,7 @@ const summary = {
 };
 
 export default function NetworkIndicator() {
+    const { tr, locale } = useI18n();
     const [status, setStatus] = useState<NetworkStatus | null>(null);
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
@@ -77,7 +80,7 @@ export default function NetworkIndicator() {
                 `/api/system/network${force ? "?refresh=1" : ""}`,
                 { cache: "no-store", signal: abort.signal },
             );
-            if (!response.ok) throw Error("Réseau indisponible");
+            if (!response.ok) throw Error(tr("Réseau indisponible"));
             const next: NetworkStatus = await response.json();
             if (alive.current && !abort.signal.aborted) {
                 setStatus(next);
@@ -139,16 +142,16 @@ export default function NetworkIndicator() {
             });
             const data = await response.json();
             if (!response.ok)
-                throw Error(data.message || "Impossible d’ouvrir les réglages");
+                throw Error(data.message || tr("Impossible d’ouvrir les réglages"));
             setMessage(
-                "Les réglages réseau sont ouverts sur le Raspberry Pi. Si la fenêtre est derrière LifeBoard, utilise Alt + Tab pour l’afficher.",
+                tr("Les réglages réseau sont ouverts sur le Raspberry Pi. Si la fenêtre est derrière LifeBoard, utilise Alt + Tab pour l’afficher."),
             );
         } catch (error) {
             setLaunchFailed(true);
             setMessage(
                 error instanceof Error
                     ? error.message
-                    : "Impossible d’ouvrir les réglages.",
+                    : tr("Impossible d’ouvrir les réglages."),
             );
         } finally {
             setOpening(false);
@@ -158,10 +161,10 @@ export default function NetworkIndicator() {
     const state =
         summary[failed ? "unknown" : (status?.connectivity ?? "unknown")];
     const label = failed
-        ? "État inconnu"
+        ? tr("État inconnu")
         : !status && loading
-          ? "Vérification…"
-          : state.label;
+          ? tr("Vérification…")
+          : tr(state.label);
     const Icon =
         status?.type === "wifi"
             ? Wifi
@@ -176,14 +179,14 @@ export default function NetworkIndicator() {
             : status?.type === "ethernet"
               ? "Ethernet"
               : status?.type === "other"
-                ? "Réseau"
-                : "Non connecté";
+                ? tr("Réseau")
+                : tr("Non connecté");
     return (
         <>
             <button
                 type="button"
                 className={`lb-network-button ${state.tone}`}
-                aria-label={`Connexion Internet : ${label}`}
+                aria-label={`${tr("Connexion Internet")} : ${label}`}
                 onClick={() => {
                     setOpen(true);
                     void refresh(true);
@@ -213,19 +216,19 @@ export default function NetworkIndicator() {
                         <section
                             role="dialog"
                             aria-modal="true"
-                            aria-label="Connexion réseau"
+                            aria-label={tr("Connexion réseau")}
                             className="lb-panel lb-network-modal text-slate-100"
                         >
                             <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
                                 <div>
                                     <p className="lb-eyebrow">RASPBERRY PI</p>
                                     <h2 className="text-2xl font-bold">
-                                        Connexion réseau
+                                        {tr("Connexion réseau")}
                                     </h2>
                                 </div>
                                 <button
                                     className="lb-icon"
-                                    aria-label="Fermer la connexion réseau"
+                                    aria-label={tr("Fermer la connexion réseau")}
                                     onClick={() => setOpen(false)}
                                 >
                                     <X />
@@ -252,19 +255,19 @@ export default function NetworkIndicator() {
                                     </div>
                                     <p className="mt-3 text-sm text-slate-300">
                                         {failed
-                                            ? "Impossible de récupérer l’état réseau du Raspberry Pi."
+                                            ? tr("Impossible de récupérer l’état réseau du Raspberry Pi.")
                                             : !status && loading
-                                              ? "Vérification en cours…"
-                                              : state.detail}
+                                              ? tr("Vérification en cours…")
+                                              : tr(state.detail)}
                                     </p>
                                 </div>
                                 <div className="lb-network-details">
                                     <Detail
-                                        label="Connexion"
+                                        label={tr("Connexion")}
                                         value={status ? typeLabel : "—"}
                                     />
                                     <Detail
-                                        label="Signal Wi-Fi"
+                                        label={tr("Signal Wi-Fi")}
                                         value={
                                             status?.signal != null
                                                 ? `${status.signal} %`
@@ -272,15 +275,15 @@ export default function NetworkIndicator() {
                                         }
                                     />
                                     <Detail
-                                        label="Interface"
+                                        label={tr("Interface")}
                                         value={status?.interface ?? "—"}
                                     />
                                     <Detail
-                                        label="Adresse IP"
+                                        label={tr("Adresse IP")}
                                         value={status?.address ?? "—"}
                                     />
                                     <Detail
-                                        label="Passerelle"
+                                        label={tr("Passerelle")}
                                         value={status?.gateway ?? "—"}
                                     />
                                     <Detail
@@ -294,19 +297,19 @@ export default function NetworkIndicator() {
                                 </div>
                                 <div className="rounded-xl bg-slate-950/30 p-4">
                                     <h3 className="mb-2 font-bold">
-                                        Diagnostic des mises à jour
+                                        {tr("Diagnostic des mises à jour")}
                                     </h3>
                                     <CheckRow
-                                        label="Résolution de github.com"
+                                        label={tr("Résolution de github.com")}
                                         result={status?.resolved ?? null}
                                     />
                                     <CheckRow
-                                        label="Accès HTTPS à GitHub"
+                                        label={tr("Accès HTTPS à GitHub")}
                                         result={status?.githubReachable ?? null}
                                     />
                                     {status?.hasDefaultRoute === false && (
                                         <p className="mt-2 text-sm text-amber-300">
-                                            Aucune route par défaut détectée.
+                                            {tr("Aucune route par défaut détectée.")}
                                         </p>
                                     )}
                                 </div>
@@ -319,14 +322,10 @@ export default function NetworkIndicator() {
                                     <div className="rounded-xl border border-white/10 bg-white/5 p-4">
                                         <h3 className="flex items-center gap-2 font-bold">
                                             <Settings2 size={19} />{" "}
-                                            Configuration réseau
+                                            {tr("Configuration réseau")}
                                         </h3>
                                         <p className="mt-2 text-sm text-slate-400">
-                                            Ouvre l’éditeur natif du Raspberry
-                                            Pi pour gérer les profils Wi-Fi,
-                                            Ethernet, l’adresse IP et les DNS.
-                                            Les paramètres et mots de passe
-                                            restent gérés par le système.
+                                            {tr("Ouvre l’éditeur natif du Raspberry Pi pour gérer les profils Wi-Fi, Ethernet, l’adresse IP et les DNS. Les paramètres et mots de passe restent gérés par le système.")}
                                         </p>
                                         <button
                                             className="lb-primary mt-3 flex items-center gap-2"
@@ -347,22 +346,18 @@ export default function NetworkIndicator() {
                                             ) : (
                                                 <Settings2 size={18} />
                                             )}{" "}
-                                            Ouvrir les réglages réseau
+                                            {tr("Ouvrir les réglages réseau")}
                                         </button>
                                         {!local && (
                                             <p className="mt-2 text-xs text-slate-400">
-                                                Disponible depuis l’écran local
-                                                du Raspberry Pi.
+                                                {tr("Disponible depuis l’écran local du Raspberry Pi.")}
                                             </p>
                                         )}
                                         {local &&
                                             status &&
                                             !status.editorAvailable && (
                                                 <p className="mt-2 text-xs text-amber-300">
-                                                    L’éditeur natif n’est pas
-                                                    détecté dans cette session.
-                                                    Utilise les réglages réseau
-                                                    du bureau Raspberry Pi.
+                                                    {tr("L’éditeur natif n’est pas détecté dans cette session. Utilise les réglages réseau du bureau Raspberry Pi.")}
                                                 </p>
                                             )}
                                         {message && (
@@ -377,16 +372,15 @@ export default function NetworkIndicator() {
                                 )}
                                 {!local && (
                                     <p className="text-sm text-slate-400">
-                                        Les réglages réseau sont disponibles sur
-                                        l’écran local du Raspberry Pi.
+                                        {tr("Les réglages réseau sont disponibles sur l’écran local du Raspberry Pi.")}
                                     </p>
                                 )}
                             </div>
                             <div className="mt-4 flex shrink-0 items-center justify-between gap-3">
                                 <span className="text-xs text-slate-400">
                                     {status
-                                        ? `Vérifié à ${new Date(status.checkedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`
-                                        : "En attente du diagnostic"}
+                                        ? tr("Vérifié à {time}", {time:new Date(status.checkedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })})
+                                        : tr("En attente du diagnostic")}
                                 </span>
                                 <button
                                     className="lb-secondary flex items-center gap-2"
@@ -399,7 +393,7 @@ export default function NetworkIndicator() {
                                         }
                                         size={17}
                                     />{" "}
-                                    {loading ? "Vérification…" : "Actualiser"}
+                                    {loading ? tr("Vérification…") : tr("Actualiser")}
                                 </button>
                             </div>
                         </section>
@@ -410,6 +404,7 @@ export default function NetworkIndicator() {
     );
 }
 function Detail({ label, value }: { label: string; value: string }) {
+    
     return (
         <div className="min-w-0 rounded-xl bg-slate-950/30 p-3">
             <div className="text-xs text-slate-400">{label}</div>
@@ -424,6 +419,7 @@ function CheckRow({
     label: string;
     result: boolean | null;
 }) {
+    const { tr } = useI18n();
     return (
         <div className="flex items-center justify-between gap-3 py-2 text-sm">
             <span>{label}</span>
@@ -438,8 +434,8 @@ function CheckRow({
                 {result === true
                     ? "OK"
                     : result === false
-                      ? "Échec"
-                      : "Non testé"}
+                      ? tr("Échec")
+                      : tr("Non testé")}
             </span>
         </div>
     );
