@@ -133,22 +133,25 @@ function cleanText(s, max = 128) {
     );
 }
 async function wifi() {
-    const raw = await run(
-        nmcli,
-        [
-            "-t",
-            "--escape",
-            "yes",
-            "-f",
-            "IN-USE,SSID,SIGNAL,SECURITY",
-            "device",
-            "wifi",
-            "list",
-            "--rescan",
-            "auto",
-        ],
-        { timeout: 20000 },
-    );
+    const [raw, saved] = await Promise.all([
+        run(
+            nmcli,
+            [
+                "-t",
+                "--escape",
+                "yes",
+                "-f",
+                "IN-USE,SSID,SIGNAL,SECURITY",
+                "device",
+                "wifi",
+                "list",
+                "--rescan",
+                "auto",
+            ],
+            { timeout: 20000 },
+        ),
+        savedWifiProfiles(),
+    ]);
     const result = new Map();
     for (const line of raw.split("\n")) {
         const [active, ssid, signal, security] = split(line);
@@ -158,6 +161,7 @@ async function wifi() {
             signal: Number(signal) || 0,
             secure: Boolean(security && security !== "--"),
             active: active === "*",
+            saved: saved.some((profile) => profile.ssid === ssid),
         };
         const old = result.get(ssid);
         if (!old || item.active || (!old.active && item.signal > old.signal))
@@ -166,6 +170,52 @@ async function wifi() {
     return [...result.values()].sort(
         (a, b) => Number(b.active) - Number(a.active) || b.signal - a.signal,
     );
+}
+// Match the actual SSID, not the user-editable connection profile name.
+// NetworkManager retains the credentials; never request --show-secrets.
+async function savedWifiProfiles() {
+    const raw = await run(nmcli, [
+        "-t",
+        "--escape",
+        "yes",
+        "-f",
+        "UUID,TYPE",
+        "connection",
+        "show",
+    ]);
+    const ids = raw
+        .split("\n")
+        .map(split)
+        .filter(
+            ([uuid, type]) =>
+                uuidPattern.test(uuid) &&
+                ["802-11-wireless", "wifi"].includes(type),
+        )
+        .map(([uuid]) => uuid);
+    const profiles = await Promise.all(
+        ids.map(async (uuid) => {
+            try {
+                const value = await run(nmcli, [
+                    "-t",
+                    "--escape",
+                    "yes",
+                    "-f",
+                    "802-11-wireless.ssid",
+                    "connection",
+                    "show",
+                    "uuid",
+                    uuid,
+                ]);
+                const [field, ssid] = split(value);
+                return field === "802-11-wireless.ssid" && ssid
+                    ? { uuid, ssid }
+                    : null;
+            } catch {
+                return null;
+            }
+        }),
+    );
+    return profiles.filter(Boolean);
 }
 async function profiles() {
     const raw = await run(nmcli, [
@@ -220,9 +270,33 @@ async function profiles() {
     );
 }
 async function connect(body) {
+    if (!cleanText(body.ssid, 128) || body.ssid.startsWith("-"))
+        throw new Error("SSID invalide.");
+    if (body.useSaved === true) {
+        const saved = (await savedWifiProfiles()).filter(
+            (profile) => profile.ssid === body.ssid,
+        );
+        if (!saved.length)
+            throw new Error(
+                "Ce réseau n’est plus enregistré. Sélectionne-le de nouveau.",
+            );
+        for (const profile of saved) {
+            try {
+                await run(
+                    nmcli,
+                    ["--wait", "40", "connection", "up", "uuid", profile.uuid],
+                    { timeout: 45000 },
+                );
+                return;
+            } catch {
+                /* try another matching saved profile if one exists */
+            }
+        }
+        throw new Error(
+            "Connexion enregistrée impossible. Vérifie que le réseau est disponible ou saisis le mot de passe s’il a changé.",
+        );
+    }
     if (
-        !cleanText(body.ssid, 128) ||
-        body.ssid.startsWith("-") ||
         typeof body.password !== "string" ||
         body.password.length > 128 ||
         /[\x00-\x1f\x7f]/.test(body.password)

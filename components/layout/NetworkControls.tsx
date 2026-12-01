@@ -2,7 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Wifi as WifiIcon, WifiOff, LoaderCircle } from "lucide-react";
 import { localSystem } from "@/lib/localSystemClient";
-type Wifi = { ssid: string; signal: number; secure: boolean; active: boolean };
+type Wifi = {
+    ssid: string;
+    signal: number;
+    secure: boolean;
+    active: boolean;
+    saved?: boolean;
+};
 type Radio = { enabled: boolean; hardwareEnabled: boolean };
 type Profile = {
     name: string;
@@ -22,6 +28,7 @@ export default function NetworkControls({
     const [profiles, setProfiles] = useState<Profile[]>([]);
     const [selected, setSelected] = useState<Wifi | null>(null);
     const [password, setPassword] = useState("");
+    const [savedFailed, setSavedFailed] = useState(false);
     const [profile, setProfile] = useState<Profile | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
@@ -76,6 +83,7 @@ export default function NetworkControls({
             setNetworks([]);
             setProfiles([]);
             setSelected(null);
+            setSavedFailed(false);
             setProfile(null);
             setPassword("");
             setMessage(
@@ -112,21 +120,23 @@ export default function NetworkControls({
             setBusy(false);
         }
     }
-    async function connect() {
-        if (!selected || changingRadio.current) return;
+    async function connect(network: Wifi, useSaved = false) {
+        if (changingRadio.current || busy) return;
         setBusy(true);
         setMessage("Connexion en cours…");
         try {
             await localSystem("/wifi/connect", {
-                ssid: selected.ssid,
-                password,
+                ssid: network.ssid,
+                ...(useSaved ? { useSaved: true } : { password }),
             });
             setSelected(null);
-            setMessage("Connexion Wi-Fi établie.");
+            setSavedFailed(false);
             onRefresh();
             await scan();
+            setMessage("Connexion Wi-Fi établie.");
         } catch (e) {
             setMessage(String(e));
+            if (useSaved) setSavedFailed(true);
         } finally {
             setPassword("");
             setBusy(false);
@@ -239,12 +249,24 @@ export default function NetworkControls({
                     className="lb-secondary flex w-full justify-between gap-2 text-left"
                     disabled={busy || radioBusy}
                     onClick={() => {
+                        if (n.active) {
+                            setSelected(null);
+                            setMessage("Ce réseau est déjà connecté.");
+                            return;
+                        }
                         setSelected(n);
                         setPassword("");
+                        setSavedFailed(false);
+                        if (n.saved) void connect(n, true);
                     }}
                 >
                     <span>
-                        {n.ssid} {n.active ? "· Connecté" : ""}
+                        {n.ssid}{" "}
+                        {n.active
+                            ? "· Connecté"
+                            : n.saved
+                              ? "· Enregistré"
+                              : ""}
                     </span>
                     <span>
                         {n.secure ? "🔒 " : ""}
@@ -252,7 +274,7 @@ export default function NetworkControls({
                     </span>
                 </button>
             ))}
-            {selected && (
+            {selected && (!selected.saved || savedFailed) && (
                 <div className="space-y-2">
                     <p className="font-bold">Connexion à {selected.ssid}</p>
                     {selected.secure && (
@@ -268,7 +290,7 @@ export default function NetworkControls({
                     <button
                         className="lb-primary"
                         disabled={busy || radioBusy}
-                        onClick={() => void connect()}
+                        onClick={() => void connect(selected)}
                     >
                         Se connecter
                     </button>
