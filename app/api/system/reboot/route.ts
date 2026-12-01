@@ -96,10 +96,14 @@ export async function POST(request: NextRequest) {
     } catch {}
     const lock = path.join(os.homedir(), `lifeboard-system-${bootId}.lock`);
     try {
-        fs.writeFileSync(lock, String(process.pid), {
-            flag: "wx",
-            mode: 0o600,
-        });
+        fs.writeFileSync(
+            lock,
+            JSON.stringify({ pid: process.pid, kind: "lifeboard" }),
+            {
+                flag: "wx",
+                mode: 0o600,
+            },
+        );
     } catch {
         return NextResponse.json(
             {

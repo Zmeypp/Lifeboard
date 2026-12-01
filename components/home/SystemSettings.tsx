@@ -32,6 +32,34 @@ export default function SystemSettings({
     const [progress, setProgress] = useState<Progress | null>(null);
     const justStarted = useRef(false);
     const [completed, setCompleted] = useState(false);
+    const [osBusy, setOsBusy] = useState(false);
+    const [operationLock, setOperationLock] = useState<{
+        busy: boolean;
+        kind: string | null;
+    } | null>(null);
+    const blocked = osBusy || operationLock === null || operationLock.busy;
+
+    useEffect(() => {
+        let active = true;
+        async function poll() {
+            try {
+                const res = await fetch("/api/system/operation-lock", {
+                    cache: "no-store",
+                });
+                if (!res.ok) throw Error();
+                const data = await res.json();
+                if (active) setOperationLock(data);
+            } catch {
+                if (active) setOperationLock(null);
+            }
+        }
+        void poll();
+        const timer = setInterval(poll, 1000);
+        return () => {
+            active = false;
+            clearInterval(timer);
+        };
+    }, []);
 
     async function check() {
         setChecking(true);
@@ -137,6 +165,7 @@ export default function SystemSettings({
     }, [updating]);
 
     async function install() {
+        if (blocked) return;
         setError("");
         setCompleted(false);
         justStarted.current = true;
@@ -260,6 +289,18 @@ export default function SystemSettings({
                         disponible.
                     </p>
                 )}
+                {!updating && blocked && (
+                    <div
+                        className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-200"
+                        role="status"
+                    >
+                        {osBusy || operationLock?.kind === "os"
+                            ? "Mise à jour de l’OS en cours. Le redémarrage LifeBoard est bloqué jusqu’à la fin de l’installation."
+                            : operationLock === null
+                              ? "Vérification de la disponibilité du système…"
+                              : "Une opération système est en cours. Le redémarrage est bloqué."}
+                    </div>
+                )}
                 <div className="flex flex-wrap gap-3">
                     <button
                         className="lb-secondary"
@@ -270,14 +311,14 @@ export default function SystemSettings({
                     </button>
                     <button
                         className="lb-primary"
-                        disabled={updating}
+                        disabled={updating || blocked}
                         onClick={() => setConfirm(true)}
                     >
                         Mettre à jour et redémarrer
                     </button>
                 </div>
             </section>
-            <OsUpdates />
+            <OsUpdates onBusyChange={setOsBusy} blocked={updating || blocked} />
             {confirm && (
                 <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-5 backdrop-blur-sm">
                     <section
@@ -336,6 +377,7 @@ export default function SystemSettings({
                                 </button>
                                 <button
                                     className="lb-primary"
+                                    disabled={blocked}
                                     onClick={() => void install()}
                                 >
                                     Confirmer

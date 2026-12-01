@@ -388,6 +388,25 @@ body {
     background: #0a1422;
     border: 1px solid #94a3b833;
 }
+.lb-os-journal {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 900px);
+    height: min(88dvh, 740px);
+    min-height: 0;
+}
+.lb-os-log {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #091320;
+    border: 1px solid #94a3b833;
+    border-radius: 12px;
+    padding: 14px;
+    color: #cbd5e1;
+    scrollbar-gutter: stable;
+}
 .lb-update-fill {
     height: 100%;
     border-radius: 999px;

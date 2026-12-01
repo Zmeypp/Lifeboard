@@ -7,6 +7,7 @@ import { access, readFile, writeFile, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { parseAptStatus, updateAptProgress } from "./apt-progress.mjs";
 
 const port = 3101;
 const origins = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
@@ -23,12 +24,16 @@ const bootId = (
     )
 ).trim();
 const systemLock = join(homedir(), `lifeboard-system-${bootId}.lock`);
-async function acquireLock() {
+async function acquireLock(kind) {
     try {
-        await writeFile(systemLock, String(process.pid), {
-            flag: "wx",
-            mode: 0o600,
-        });
+        await writeFile(
+            systemLock,
+            JSON.stringify({ pid: process.pid, kind }),
+            {
+                flag: "wx",
+                mode: 0o600,
+            },
+        );
     } catch {
         throw new Error(
             "Une opération LifeBoard ou système est déjà en cours.",
@@ -61,12 +66,12 @@ function run(file, args, { input, timeout = 30000, onOutput } = {}) {
         child.stdout.on("data", (d) => {
             const s = d.toString();
             output = (output + s).slice(-200000);
-            onOutput?.(s);
+            onOutput?.(s, "stdout");
         });
         child.stderr.on("data", (d) => {
             const s = d.toString();
             error = (error + s).slice(-12000);
-            onOutput?.(s);
+            onOutput?.(s, "stderr");
         });
         child.stdin.on("error", () => {});
         child.on("error", (e) => {
@@ -333,28 +338,89 @@ async function startJob(kind) {
         throw new Error(
             "Autorisation système indisponible : pkexec n’est pas installé.",
         );
-    await acquireLock();
+    await acquireLock("os");
     job = {
         state: "running",
         kind,
         message: "Autorisation système puis mise à jour…",
         log: "",
+        progress: {
+            phase: "authorization",
+            downloadPercent: null,
+            installPercent: null,
+            detail: "",
+        },
     };
     const args =
         kind === "refresh"
-            ? [apt, "update"]
-            : [apt, "-y", "-o", "Dpkg::Options::=--force-confold", "upgrade"];
+            ? [apt, "-o", "APT::Status-Fd=2", "update"]
+            : [
+                  apt,
+                  "-o",
+                  "APT::Status-Fd=2",
+                  "-y",
+                  "-o",
+                  "Dpkg::Options::=--force-confold",
+                  "upgrade",
+              ];
+    let statusBuffer = "";
+    function appendLog(s) {
+        job = { ...job, log: (job.log + s).slice(-100000) };
+    }
+    function consumeStatus(s, flush = false) {
+        statusBuffer += s;
+        const parts = statusBuffer.split(/[\r\n]+/);
+        statusBuffer = flush ? "" : (parts.pop() ?? "");
+        if (flush && parts.at(-1) === "") parts.pop();
+        for (const line of parts) {
+            if (!line) continue;
+            const status = parseAptStatus(line);
+            if (status) {
+                const progress = updateAptProgress(job.progress, status);
+                job = {
+                    ...job,
+                    progress,
+                    message:
+                        progress.phase === "install"
+                            ? "Installation des paquets…"
+                            : "Téléchargement des paquets…",
+                };
+            } else appendLog(line + "\n");
+        }
+    }
     // No unattended elevation, no sudoers edits, and no shell interpolation.
     void run(pkexec, args, {
         timeout: 0,
-        onOutput: (s) => {
-            job = { ...job, log: (job.log + s).slice(-16000) };
+        onOutput: (s, stream) => {
+            if (stream === "stderr") consumeStatus(s);
+            else {
+                appendLog(s);
+                if (
+                    job.progress.phase === "authorization" &&
+                    /Reading package lists|Building dependency tree|Get:|Preparing to unpack/.test(
+                        s,
+                    )
+                )
+                    job = {
+                        ...job,
+                        message: "Préparation des paquets…",
+                        progress: { ...job.progress, phase: "preparing" },
+                    };
+            }
         },
     })
         .then(() => {
+            consumeStatus("", true);
             job = {
                 ...job,
                 state: "success",
+                progress: {
+                    ...job.progress,
+                    phase: "complete",
+                    ...(kind === "install"
+                        ? { installPercent: 100 }
+                        : { downloadPercent: 100 }),
+                },
                 message:
                     kind === "refresh"
                         ? "Liste des paquets actualisée."
@@ -362,6 +428,7 @@ async function startJob(kind) {
             };
         })
         .catch(() => {
+            consumeStatus("", true);
             job = {
                 ...job,
                 state: "error",
@@ -447,7 +514,7 @@ const server = http.createServer(async (req, res) => {
                 networkBusy = true;
                 let ownsLock = false;
                 try {
-                    await acquireLock();
+                    await acquireLock("network");
                     ownsLock = true;
                     if (path === "/wifi/connect") await connect(body);
                     else await configure(body);

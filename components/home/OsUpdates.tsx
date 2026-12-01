@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { X, FileText, ArrowDown } from "lucide-react";
+import useTouchScroll from "@/hooks/useTouchScroll";
 import { localSystem } from "@/lib/localSystemClient";
 type Packages = {
     packages: string[];
@@ -12,12 +15,26 @@ type Job = {
     kind: string;
     message: string;
     log: string;
+    progress?: {
+        phase:
+            "authorization" | "preparing" | "download" | "install" | "complete";
+        downloadPercent: number | null;
+        installPercent: number | null;
+        detail: string;
+    };
 };
-export default function OsUpdates() {
+export default function OsUpdates({
+    onBusyChange,
+    blocked = false,
+}: {
+    onBusyChange: (busy: boolean) => void;
+    blocked?: boolean;
+}) {
     const [data, setData] = useState<Packages | null>(null);
     const [job, setJob] = useState<Job | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [journal, setJournal] = useState(false);
     async function check() {
         setBusy(true);
         setError("");
@@ -48,6 +65,9 @@ export default function OsUpdates() {
     useEffect(() => {
         if (job?.state === "success") void check();
     }, [job?.state]);
+    useEffect(() => {
+        onBusyChange(job?.state === "running");
+    }, [job?.state, onBusyChange]);
     async function action(kind: "refresh" | "install") {
         if (
             kind === "install" &&
@@ -58,6 +78,7 @@ export default function OsUpdates() {
             return;
         setError("");
         setBusy(true);
+        onBusyChange(true);
         try {
             await localSystem(`/os/${kind}`, {});
             setJob({
@@ -68,6 +89,7 @@ export default function OsUpdates() {
             });
         } catch (e) {
             setError(String(e));
+            onBusyChange(false);
         } finally {
             setBusy(false);
         }
@@ -113,19 +135,52 @@ export default function OsUpdates() {
             {job && job.state !== "idle" && (
                 <div className="rounded-xl bg-white/5 p-4">
                     <p role="status">{job.message}</p>
-                    {running && (
-                        <div className="lb-update-indeterminate mt-3" />
+                    {job.progress &&
+                    (job.progress.downloadPercent !== null ||
+                        job.progress.installPercent !== null) ? (
+                        <div className="mt-3 space-y-3">
+                            {job.progress.downloadPercent !== null && (
+                                <PhaseProgress
+                                    label="Téléchargement"
+                                    value={job.progress.downloadPercent}
+                                />
+                            )}
+                            {job.progress.installPercent !== null && (
+                                <PhaseProgress
+                                    label="Installation et configuration"
+                                    value={job.progress.installPercent}
+                                />
+                            )}
+                            {running && job.progress.detail && (
+                                <p className="text-sm text-slate-400 break-words">
+                                    {job.progress.detail}
+                                </p>
+                            )}
+                            {running && job.progress.installPercent === 100 && (
+                                <p className="text-sm text-amber-300">
+                                    Finalisation en cours : attends la
+                                    confirmation avant de redémarrer.
+                                </p>
+                            )}
+                        </div>
+                    ) : (
+                        running && (
+                            <>
+                                <div className="lb-update-indeterminate mt-3" />
+                                <p className="mt-2 text-xs text-slate-400">
+                                    En attente des premières informations de
+                                    progression fournies par APT.
+                                </p>
+                            </>
+                        )
                     )}
                     {job.log && (
-                        <details className="mt-2">
-                            <summary>Journal de l’opération</summary>
-                            <pre
-                                className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs"
-                                data-no-drag
-                            >
-                                {job.log}
-                            </pre>
-                        </details>
+                        <button
+                            className="lb-secondary mt-3 flex items-center gap-2"
+                            onClick={() => setJournal(true)}
+                        >
+                            <FileText size={18} /> Journal de l’opération
+                        </button>
                     )}
                 </div>
             )}
@@ -146,7 +201,9 @@ export default function OsUpdates() {
                 </button>
                 <button
                     className="lb-secondary"
-                    disabled={busy || running || !data?.adminAvailable}
+                    disabled={
+                        busy || running || blocked || !data?.adminAvailable
+                    }
                     onClick={() => void action("refresh")}
                 >
                     Actualiser la liste
@@ -156,6 +213,7 @@ export default function OsUpdates() {
                     disabled={
                         busy ||
                         running ||
+                        blocked ||
                         !data?.adminAvailable ||
                         !data.packages.length
                     }
@@ -164,6 +222,119 @@ export default function OsUpdates() {
                     Installer les mises à jour
                 </button>
             </div>
+            {journal &&
+                job &&
+                createPortal(
+                    <Journal
+                        log={job.log}
+                        running={running}
+                        close={() => setJournal(false)}
+                    />,
+                    document.body,
+                )}
         </section>
+    );
+}
+
+function PhaseProgress({ label, value }: { label: string; value: number }) {
+    const pct = Math.min(100, Math.max(0, value));
+    return (
+        <div>
+            <div className="mb-1 flex justify-between text-sm">
+                <span>{label}</span>
+                <strong className="text-teal-300">{pct.toFixed(1)} %</strong>
+            </div>
+            <div
+                className="lb-update-track"
+                role="progressbar"
+                aria-label={label}
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+            >
+                <div className="lb-update-fill" style={{ width: `${pct}%` }} />
+            </div>
+        </div>
+    );
+}
+function Journal({
+    log,
+    running,
+    close,
+}: {
+    log: string;
+    running: boolean;
+    close: () => void;
+}) {
+    const scroll = useTouchScroll();
+    const ref = useRef<HTMLDivElement>(null);
+    const following = useRef(true);
+    const [follow, setFollow] = useState(true);
+    useEffect(() => {
+        if (following.current && ref.current)
+            ref.current.scrollTop = ref.current.scrollHeight;
+    }, [log]);
+    function onScroll() {
+        const el = ref.current;
+        if (!el) return;
+        const near = el.scrollHeight - el.scrollTop - el.clientHeight < 35;
+        following.current = near;
+        setFollow(near);
+    }
+    function bottom() {
+        following.current = true;
+        setFollow(true);
+        if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+    }
+    return (
+        <div className="lb-overlay" style={{ zIndex: 80 }}>
+            <section
+                className="lb-panel lb-os-journal text-slate-100"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Journal de l’opération"
+            >
+                <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+                    <div>
+                        <p className="lb-eyebrow">RASPBERRY PI OS</p>
+                        <h2 className="text-xl font-bold">
+                            Journal de l’opération
+                        </h2>
+                        <p className="text-xs text-slate-400">
+                            {running
+                                ? "Installation en cours"
+                                : "Opération terminée"}{" "}
+                            · {follow ? "Suivi en direct" : "Défilement manuel"}
+                        </p>
+                    </div>
+                    <button
+                        className="lb-icon"
+                        onClick={close}
+                        aria-label="Fermer le journal"
+                    >
+                        <X />
+                    </button>
+                </div>
+                <div
+                    ref={ref}
+                    className="lb-scroll lb-os-log"
+                    data-lb-scroll
+                    {...scroll}
+                    onScroll={onScroll}
+                >
+                    <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed">
+                        {log}
+                    </pre>
+                </div>
+                <div className="mt-3 flex justify-end">
+                    <button
+                        className="lb-secondary flex items-center gap-2"
+                        onClick={bottom}
+                    >
+                        <ArrowDown size={18} /> Dernières lignes
+                    </button>
+                </div>
+            </section>
+        </div>
     );
 }
