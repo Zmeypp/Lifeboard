@@ -86,8 +86,24 @@ restart_only() {
     exit 0
 }
 
+shutdown_only() {
+    ACTION_MODE="shutdown"
+    CURRENT_PROGRESS=100
+    if [ -f "$BUILD_DIR/.lifeboard-update-ready" ]; then
+        fail "Une mise à jour LifeBoard est déjà préparée. Termine cette mise à jour avant d’éteindre le Raspberry Pi."
+    fi
+    write_status "rebooting" "$CURRENT_PROGRESS" "Arrêt propre du Raspberry Pi…"
+    sync
+    sleep 3
+    # Use existing system permissions; never prompt for a password or alter sudoers.
+    sudo -n /usr/sbin/poweroff || systemctl --no-ask-password poweroff ||
+        fail "Impossible d’éteindre le Raspberry Pi : autorisation système requise."
+    exit 0
+}
+
 case "$ACTION_MODE" in
     restart) restart_only ;;
+    shutdown) shutdown_only ;;
     update) ;;
     *) fail "Action système invalide." ;;
 esac

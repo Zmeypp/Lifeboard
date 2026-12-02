@@ -1894,6 +1894,18 @@ const dictionary: Record<string, readonly [string, string]> = {
         "Checking for updates",
         "Verificando atualizações"
     ],
+    "Éteindre": ["Shut down", "Desligar"],
+    "Éteindre le Raspberry Pi ?": ["Shut down the Raspberry Pi?", "Desligar o Raspberry Pi?"],
+    "Arrêt en cours": ["Shutting down", "Desligando"],
+    "Préparation de l’arrêt…": ["Preparing shutdown…", "Preparando desligamento…"],
+    "Arrêt propre du Raspberry Pi…": ["Safely shutting down the Raspberry Pi…", "Desligando o Raspberry Pi com segurança…"],
+    "Arrêt demandé. Attends l’extinction complète du Raspberry Pi.": ["Shutdown requested. Wait until the Raspberry Pi has fully shut down.", "Desligamento solicitado. Aguarde o Raspberry Pi desligar completamente."],
+    "L’arrêt est disponible depuis l’écran local du Raspberry Pi.": ["Shutdown is available from the Raspberry Pi's local screen.", "O desligamento está disponível na tela local do Raspberry Pi."],
+    "Le Raspberry Pi va s’éteindre proprement, sans redémarrage ni mise à jour. Attends l’arrêt complet avant de débrancher l’alimentation.": ["The Raspberry Pi will shut down safely, without restarting or updating. Wait until it has fully shut down before unplugging it.", "O Raspberry Pi será desligado com segurança, sem reinicialização nem atualização. Aguarde o desligamento completo antes de desconectar a alimentação."],
+    "Pour rallumer le Raspberry Pi, utilise son bouton d’alimentation ou rebranche-le après son arrêt complet.": ["To turn the Raspberry Pi back on, use its power button or reconnect it after shutdown.", "Para ligar o Raspberry Pi novamente, use o botão de energia ou reconecte-o após o desligamento completo."],
+    "L’opération n’a pas démarré. Réessaie.": ["The operation did not start. Try again.", "A operação não iniciou. Tente novamente."],
+    "Impossible d’éteindre le Raspberry Pi : autorisation système requise.": ["Unable to shut down the Raspberry Pi: system authorization required.", "Não foi possível desligar o Raspberry Pi: autorização do sistema necessária."],
+    "Une mise à jour LifeBoard est déjà préparée. Termine cette mise à jour avant d’éteindre le Raspberry Pi.": ["A LifeBoard update is already prepared. Finish the update before shutting down the Raspberry Pi.", "Uma atualização do LifeBoard já está preparada. Conclua a atualização antes de desligar o Raspberry Pi."],
     "Connexion interrompue": [
         "Connection interrupted",
         "Conexão interrompida"

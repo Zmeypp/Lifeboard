@@ -7,13 +7,13 @@ import os from "node:os";
 let isUpdating = false;
 
 export async function POST(request: NextRequest) {
-    let mode: "update" | "restart" = "update";
+    let mode: "update" | "restart" | "shutdown" = "update";
     // Older versions sent an empty POST; retain that update behavior.
     const raw = await request.text();
     if (raw) {
         try {
             const body = JSON.parse(raw);
-            if (body?.mode !== "update" && body?.mode !== "restart")
+            if (body?.mode !== "update" && body?.mode !== "restart" && body?.mode !== "shutdown")
                 throw Error();
             mode = body.mode;
         } catch {
@@ -54,6 +54,17 @@ export async function POST(request: NextRequest) {
      */
     const origin = request.headers.get("origin");
     const host = request.headers.get("host");
+
+    if (mode === "shutdown" && (
+        !/^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(host ?? "") ||
+        origin !== `http://${host}` ||
+        request.headers.get("sec-fetch-site") !== "same-origin"
+    )) {
+        return NextResponse.json(
+            { message: "L’arrêt est disponible depuis l’écran local du Raspberry Pi." },
+            { status: 403 },
+        );
+    }
 
     if (origin && host) {
         try {
@@ -186,7 +197,9 @@ export async function POST(request: NextRequest) {
             {
                 ok: true,
                 message:
-                    mode === "restart"
+                    mode === "shutdown"
+                        ? "Arrêt du Raspberry Pi demandé."
+                        : mode === "restart"
                         ? "Redémarrage du Raspberry Pi demandé."
                         : "Mise à jour lancée. Le Raspberry Pi redémarrera après la compilation.",
                 mode,

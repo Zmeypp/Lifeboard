@@ -7,18 +7,21 @@ import { withLocation, type AppSettings } from "@/data/settings";
 import CityPicker from "./CityPicker";
 import OsUpdates from "./OsUpdates";
 import MobileInstall from "./MobileInstall";
+import { Power } from "lucide-react";
 
 type UpdateStatus = {
     updateAvailable: boolean;
     behindCount?: number;
     branch?: string;
 };
+type ActionMode = "update" | "restart" | "shutdown";
 type Progress = {
     status: "idle" | "running" | "rebooting" | "error";
     progress: number;
     message: string;
     error: string | null;
-    mode?: "update" | "restart";
+    mode?: ActionMode;
+    updatedAt?: string;
 };
 const KEY = "lifeboard-reboot-in-progress";
 
@@ -37,12 +40,17 @@ export default function SystemSettings({
     const checkingRef = useRef(false);
     const [error, setError] = useState("");
     const [confirm, setConfirm] = useState(false);
-    const [actionMode, setActionMode] = useState<"update" | "restart">(
+    const [actionMode, setActionMode] = useState<ActionMode>(
         "restart",
     );
+    const [localScreen, setLocalScreen] = useState(false);
+    useEffect(() => {
+        setLocalScreen(["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
+    }, []);
     const [updating, setUpdating] = useState(false);
     const [progress, setProgress] = useState<Progress | null>(null);
     const justStarted = useRef(false);
+    const requestedAt = useRef(0);
     const [completed, setCompleted] = useState(false);
     const [osBusy, setOsBusy] = useState(false);
     const [operationLock, setOperationLock] = useState<{
@@ -98,7 +106,7 @@ export default function SystemSettings({
             checkingRef.current = false;
             setChecking(false);
         }
-    }, []);
+    }, [tr]);
 
     useEffect(() => {
         if (!canCheck) return;
@@ -158,6 +166,15 @@ export default function SystemSettings({
                 if (!res.ok) throw new Error(tr("Serveur indisponible"));
                 const next: Progress = await res.json();
                 if (cancelled) return;
+                if (justStarted.current && next.updatedAt && Date.parse(next.updatedAt) < requestedAt.current) {
+                    if (Date.now() - requestedAt.current > 10000) {
+                        localStorage.removeItem(KEY);
+                        justStarted.current = false;
+                        setUpdating(false);
+                        setError(tr("L’opération n’a pas démarré. Réessaie."));
+                    }
+                    return;
+                }
                 if (next.status === "idle") {
                     if (
                         !justStarted.current ||
@@ -167,7 +184,7 @@ export default function SystemSettings({
                         localStorage.removeItem(KEY);
                         setUpdating(false);
                         setConfirm(false);
-                        setCompleted(observedRun);
+                        setCompleted(observedRun && actionMode !== "shutdown");
                         justStarted.current = false;
                         void check();
                     }
@@ -186,9 +203,11 @@ export default function SystemSettings({
                     setProgress((current) => ({
                         status: current?.status ?? "running",
                         progress: current?.progress ?? 1,
-                        message:
-                            tr("Connexion interrompue, attente du retour de LifeBoard…"),
+                        message: actionMode === "shutdown"
+                            ? tr("Arrêt demandé. Attends l’extinction complète du Raspberry Pi.")
+                            : tr("Connexion interrompue, attente du retour de LifeBoard…"),
                         error: null,
+                        mode: actionMode,
                     }));
             }
         }
@@ -198,20 +217,24 @@ export default function SystemSettings({
             cancelled = true;
             clearInterval(timer);
         };
-    }, [updating, check]);
+    }, [updating, check, actionMode, tr]);
 
     async function install() {
-        if (blocked || (actionMode === "update" && checkingRef.current)) return;
+        if (blocked || (actionMode === "shutdown" && !localScreen) || (actionMode === "update" && checkingRef.current)) return;
         setError("");
         setCompleted(false);
         justStarted.current = true;
+        requestedAt.current = Date.now();
         setUpdating(true);
-        localStorage.setItem(KEY, "true");
+        if (actionMode === "shutdown") localStorage.removeItem(KEY);
+        else localStorage.setItem(KEY, "true");
         setProgress({
             status: "running",
             progress: 1,
             message:
-                actionMode === "restart"
+                actionMode === "shutdown"
+                    ? tr("Préparation de l’arrêt…")
+                    : actionMode === "restart"
                     ? tr("Préparation du redémarrage…")
                     : tr("Préparation de la mise à jour…"),
             error: null,
@@ -368,7 +391,19 @@ export default function SystemSettings({
                             ? tr("Mettre à jour et redémarrer")
                             : tr("Redémarrer")}
                     </button>
+                    <button
+                        className="lb-secondary flex items-center justify-center gap-2 !border-rose-400/40 !text-rose-300"
+                        disabled={updating || blocked || !localScreen}
+                        onClick={() => {
+                            setActionMode("shutdown");
+                            setError("");
+                            setConfirm(true);
+                        }}
+                    >
+                        <Power size={19} /> {tr("Éteindre")}
+                    </button>
                 </div>
+                {!localScreen && <p className="text-xs text-slate-400">{tr("L’arrêt est disponible depuis l’écran local du Raspberry Pi.")}</p>}
             </section>
             <MobileInstall />
             <OsUpdates onBusyChange={setOsBusy} blocked={updating || blocked} />
@@ -382,20 +417,32 @@ export default function SystemSettings({
                     >
                         <h2 className="text-2xl font-bold">
                             {updating
-                                ? actionMode === "restart"
+                                ? actionMode === "shutdown"
+                                    ? tr("Arrêt en cours")
+                                    : actionMode === "restart"
                                     ? tr("Redémarrage en cours")
                                     : tr("Mise à jour en cours")
-                                : actionMode === "restart"
+                                : actionMode === "shutdown"
+                                  ? tr("Éteindre le Raspberry Pi ?")
+                                  : actionMode === "restart"
                                   ? tr("Redémarrer le Raspberry Pi ?")
                                   : tr("Mettre à jour LifeBoard ?")}
                         </h2>
                         <p className="text-slate-300">
                             {updating
                                 ? tr(progress?.message ?? "Préparation…")
-                                : actionMode === "restart"
+                                : actionMode === "shutdown"
+                                  ? tr("Le Raspberry Pi va s’éteindre proprement, sans redémarrage ni mise à jour. Attends l’arrêt complet avant de débrancher l’alimentation.")
+                                  : actionMode === "restart"
                                   ? tr("Le Raspberry Pi va redémarrer sans téléchargement ni compilation. LifeBoard se relancera automatiquement en mode kiosque.")
                                   : tr("Le Raspberry Pi va compiler la nouvelle version, puis redémarrer. Ne coupe pas son alimentation.")}
                         </p>
+                        {updating && actionMode === "shutdown" && (
+                            <>
+                                <div className="lb-update-indeterminate" />
+                                <p className="text-xs text-slate-400">{tr("Pour rallumer le Raspberry Pi, utilise son bouton d’alimentation ou rebranche-le après son arrêt complet.")}</p>
+                            </>
+                        )}
                         {updating && actionMode === "restart" && (
                             <>
                                 <div className="lb-update-indeterminate" />
@@ -445,11 +492,12 @@ export default function SystemSettings({
                                     className="lb-primary"
                                     disabled={
                                         blocked ||
+                                        (actionMode === "shutdown" && !localScreen) ||
                                         (actionMode === "update" && checking)
                                     }
                                     onClick={() => void install()}
                                 >
-                                    {tr("Confirmer")}
+                                    {actionMode === "shutdown" ? tr("Éteindre") : tr("Confirmer")}
                                 </button>
                             </div>
                         )}
