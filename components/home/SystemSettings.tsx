@@ -7,6 +7,7 @@ import { withLocation, type AppSettings } from "@/data/settings";
 import CityPicker from "./CityPicker";
 import OsUpdates from "./OsUpdates";
 import MobileInstall from "./MobileInstall";
+import MobilePairing from "./MobilePairing";
 import { Power } from "lucide-react";
 
 type UpdateStatus = {
@@ -40,12 +41,14 @@ export default function SystemSettings({
     const checkingRef = useRef(false);
     const [error, setError] = useState("");
     const [confirm, setConfirm] = useState(false);
-    const [actionMode, setActionMode] = useState<ActionMode>(
-        "restart",
-    );
+    const [actionMode, setActionMode] = useState<ActionMode>("restart");
     const [localScreen, setLocalScreen] = useState(false);
     useEffect(() => {
-        setLocalScreen(["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
+        setLocalScreen(
+            ["localhost", "127.0.0.1", "[::1]"].includes(
+                window.location.hostname,
+            ),
+        );
     }, []);
     const [updating, setUpdating] = useState(false);
     const [progress, setProgress] = useState<Progress | null>(null);
@@ -166,7 +169,11 @@ export default function SystemSettings({
                 if (!res.ok) throw new Error(tr("Serveur indisponible"));
                 const next: Progress = await res.json();
                 if (cancelled) return;
-                if (justStarted.current && next.updatedAt && Date.parse(next.updatedAt) < requestedAt.current) {
+                if (
+                    justStarted.current &&
+                    next.updatedAt &&
+                    Date.parse(next.updatedAt) < requestedAt.current
+                ) {
                     if (Date.now() - requestedAt.current > 10000) {
                         localStorage.removeItem(KEY);
                         justStarted.current = false;
@@ -203,9 +210,14 @@ export default function SystemSettings({
                     setProgress((current) => ({
                         status: current?.status ?? "running",
                         progress: current?.progress ?? 1,
-                        message: actionMode === "shutdown"
-                            ? tr("Arrêt demandé. Attends l’extinction complète du Raspberry Pi.")
-                            : tr("Connexion interrompue, attente du retour de LifeBoard…"),
+                        message:
+                            actionMode === "shutdown"
+                                ? tr(
+                                      "Arrêt demandé. Attends l’extinction complète du Raspberry Pi.",
+                                  )
+                                : tr(
+                                      "Connexion interrompue, attente du retour de LifeBoard…",
+                                  ),
                         error: null,
                         mode: actionMode,
                     }));
@@ -220,7 +232,12 @@ export default function SystemSettings({
     }, [updating, check, actionMode, tr]);
 
     async function install() {
-        if (blocked || (actionMode === "shutdown" && !localScreen) || (actionMode === "update" && checkingRef.current)) return;
+        if (
+            blocked ||
+            (actionMode === "shutdown" && !localScreen) ||
+            (actionMode === "update" && checkingRef.current)
+        )
+            return;
         setError("");
         setCompleted(false);
         justStarted.current = true;
@@ -235,8 +252,8 @@ export default function SystemSettings({
                 actionMode === "shutdown"
                     ? tr("Préparation de l’arrêt…")
                     : actionMode === "restart"
-                    ? tr("Préparation du redémarrage…")
-                    : tr("Préparation de la mise à jour…"),
+                      ? tr("Préparation du redémarrage…")
+                      : tr("Préparation de la mise à jour…"),
             error: null,
             mode: actionMode,
         });
@@ -268,13 +285,29 @@ export default function SystemSettings({
                 <h2 className="text-xl font-bold">{tr("Préférences")}</h2>
                 <label className="block text-sm text-slate-400">
                     {tr("Langue de l’interface")}
-                    <select className="lb-select mt-2 w-full" value={language} onChange={(event) => {const value = event.target.value; if (value === "fr" || value === "en" || value === "pt-BR") setLanguage(value);}}>
+                    <select
+                        className="lb-select mt-2 w-full"
+                        value={language}
+                        onChange={(event) => {
+                            const value = event.target.value;
+                            if (
+                                value === "fr" ||
+                                value === "en" ||
+                                value === "pt-BR"
+                            )
+                                setLanguage(value);
+                        }}
+                    >
                         <option value="fr">🇫🇷 Français</option>
                         <option value="en">🇬🇧 English</option>
                         <option value="pt-BR">🇧🇷 Português (Brasil)</option>
                     </select>
                 </label>
-                <p className="text-xs text-slate-400">{tr("Les nouvelles recettes seront générées dans la langue choisie. Les recettes déjà enregistrées ne sont pas modifiées.")}</p>
+                <p className="text-xs text-slate-400">
+                    {tr(
+                        "Les nouvelles recettes seront générées dans la langue choisie. Les recettes déjà enregistrées ne sont pas modifiées.",
+                    )}
+                </p>
                 <label className="block text-sm text-slate-400">
                     {tr("Prénom")}
                     <input
@@ -296,9 +329,13 @@ export default function SystemSettings({
                 <div className="text-xs font-semibold tracking-widest text-teal-300 uppercase">
                     {tr("Raspberry Pi · Système")}
                 </div>
-                <h2 className="text-xl font-bold">{tr("Mises à jour LifeBoard")}</h2>
+                <h2 className="text-xl font-bold">
+                    {tr("Mises à jour LifeBoard")}
+                </h2>
                 <p className="text-slate-400">
-                    {tr("Récupération GitHub, compilation et redémarrage automatique du Raspberry Pi.")}
+                    {tr(
+                        "Récupération GitHub, compilation et redémarrage automatique du Raspberry Pi.",
+                    )}
                 </p>
                 <div
                     className={`rounded-xl p-4 ${updateAvailable ? "border border-teal-400/30 bg-teal-500/10" : "bg-white/5"}`}
@@ -312,7 +349,9 @@ export default function SystemSettings({
                         {checkError
                             ? tr("Vérification GitHub indisponible")
                             : status?.updateAvailable
-                              ? tr("{count} mise(s) à jour en attente", {count:status.behindCount ?? 1})
+                              ? tr("{count} mise(s) à jour en attente", {
+                                    count: status.behindCount ?? 1,
+                                })
                               : status
                                 ? tr("LifeBoard est à jour")
                                 : checking
@@ -354,7 +393,9 @@ export default function SystemSettings({
                 )}
                 {completed && (
                     <p role="status" className="text-emerald-300">
-                        {tr("Redémarrage terminé. LifeBoard est de nouveau disponible.")}
+                        {tr(
+                            "Redémarrage terminé. LifeBoard est de nouveau disponible.",
+                        )}
                     </p>
                 )}
                 {!updating && blocked && (
@@ -363,10 +404,16 @@ export default function SystemSettings({
                         role="status"
                     >
                         {osBusy || operationLock?.kind === "os"
-                            ? tr("Mise à jour de l’OS en cours. Le redémarrage LifeBoard est bloqué jusqu’à la fin de l’installation.")
+                            ? tr(
+                                  "Mise à jour de l’OS en cours. Le redémarrage LifeBoard est bloqué jusqu’à la fin de l’installation.",
+                              )
                             : operationLock === null
-                              ? tr("Vérification de la disponibilité du système…")
-                              : tr("Une opération système est en cours. Le redémarrage est bloqué.")}
+                              ? tr(
+                                    "Vérification de la disponibilité du système…",
+                                )
+                              : tr(
+                                    "Une opération système est en cours. Le redémarrage est bloqué.",
+                                )}
                     </div>
                 )}
                 <div className="flex flex-wrap gap-3">
@@ -403,9 +450,16 @@ export default function SystemSettings({
                         <Power size={19} /> {tr("Éteindre")}
                     </button>
                 </div>
-                {!localScreen && <p className="text-xs text-slate-400">{tr("L’arrêt est disponible depuis l’écran local du Raspberry Pi.")}</p>}
+                {!localScreen && (
+                    <p className="text-xs text-slate-400">
+                        {tr(
+                            "L’arrêt est disponible depuis l’écran local du Raspberry Pi.",
+                        )}
+                    </p>
+                )}
             </section>
             <MobileInstall />
+            <MobilePairing />
             <OsUpdates onBusyChange={setOsBusy} blocked={updating || blocked} />
             {confirm && (
                 <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-5 backdrop-blur-sm">
@@ -420,34 +474,46 @@ export default function SystemSettings({
                                 ? actionMode === "shutdown"
                                     ? tr("Arrêt en cours")
                                     : actionMode === "restart"
-                                    ? tr("Redémarrage en cours")
-                                    : tr("Mise à jour en cours")
+                                      ? tr("Redémarrage en cours")
+                                      : tr("Mise à jour en cours")
                                 : actionMode === "shutdown"
                                   ? tr("Éteindre le Raspberry Pi ?")
                                   : actionMode === "restart"
-                                  ? tr("Redémarrer le Raspberry Pi ?")
-                                  : tr("Mettre à jour LifeBoard ?")}
+                                    ? tr("Redémarrer le Raspberry Pi ?")
+                                    : tr("Mettre à jour LifeBoard ?")}
                         </h2>
                         <p className="text-slate-300">
                             {updating
                                 ? tr(progress?.message ?? "Préparation…")
                                 : actionMode === "shutdown"
-                                  ? tr("Le Raspberry Pi va s’éteindre proprement, sans redémarrage ni mise à jour. Attends l’arrêt complet avant de débrancher l’alimentation.")
+                                  ? tr(
+                                        "Le Raspberry Pi va s’éteindre proprement, sans redémarrage ni mise à jour. Attends l’arrêt complet avant de débrancher l’alimentation.",
+                                    )
                                   : actionMode === "restart"
-                                  ? tr("Le Raspberry Pi va redémarrer sans téléchargement ni compilation. LifeBoard se relancera automatiquement en mode kiosque.")
-                                  : tr("Le Raspberry Pi va compiler la nouvelle version, puis redémarrer. Ne coupe pas son alimentation.")}
+                                    ? tr(
+                                          "Le Raspberry Pi va redémarrer sans téléchargement ni compilation. LifeBoard se relancera automatiquement en mode kiosque.",
+                                      )
+                                    : tr(
+                                          "Le Raspberry Pi va compiler la nouvelle version, puis redémarrer. Ne coupe pas son alimentation.",
+                                      )}
                         </p>
                         {updating && actionMode === "shutdown" && (
                             <>
                                 <div className="lb-update-indeterminate" />
-                                <p className="text-xs text-slate-400">{tr("Pour rallumer le Raspberry Pi, utilise son bouton d’alimentation ou rebranche-le après son arrêt complet.")}</p>
+                                <p className="text-xs text-slate-400">
+                                    {tr(
+                                        "Pour rallumer le Raspberry Pi, utilise son bouton d’alimentation ou rebranche-le après son arrêt complet.",
+                                    )}
+                                </p>
                             </>
                         )}
                         {updating && actionMode === "restart" && (
                             <>
                                 <div className="lb-update-indeterminate" />
                                 <p className="text-xs text-slate-400">
-                                    {tr("LifeBoard reviendra automatiquement après le démarrage du Raspberry Pi.")}
+                                    {tr(
+                                        "LifeBoard reviendra automatiquement après le démarrage du Raspberry Pi.",
+                                    )}
                                 </p>
                             </>
                         )}
@@ -468,14 +534,18 @@ export default function SystemSettings({
                                     />
                                 </div>
                                 <div className="flex justify-between text-sm text-slate-400">
-                                    <span>{tr("Avancement estimé par étape")}</span>
+                                    <span>
+                                        {tr("Avancement estimé par étape")}
+                                    </span>
                                     <strong className="text-teal-300">
                                         {progress?.progress ?? 0} %
                                     </strong>
                                 </div>
                                 <div className="lb-update-indeterminate" />
                                 <p className="text-xs text-slate-400">
-                                    {tr("L’étape en cours peut prendre plusieurs minutes.")}
+                                    {tr(
+                                        "L’étape en cours peut prendre plusieurs minutes.",
+                                    )}
                                 </p>
                             </>
                         )}
@@ -492,12 +562,15 @@ export default function SystemSettings({
                                     className="lb-primary"
                                     disabled={
                                         blocked ||
-                                        (actionMode === "shutdown" && !localScreen) ||
+                                        (actionMode === "shutdown" &&
+                                            !localScreen) ||
                                         (actionMode === "update" && checking)
                                     }
                                     onClick={() => void install()}
                                 >
-                                    {actionMode === "shutdown" ? tr("Éteindre") : tr("Confirmer")}
+                                    {actionMode === "shutdown"
+                                        ? tr("Éteindre")
+                                        : tr("Confirmer")}
                                 </button>
                             </div>
                         )}

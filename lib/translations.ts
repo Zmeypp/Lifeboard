@@ -1906,6 +1906,13 @@ const dictionary: Record<string, readonly [string, string]> = {
     "L’opération n’a pas démarré. Réessaie.": ["The operation did not start. Try again.", "A operação não iniciou. Tente novamente."],
     "Impossible d’éteindre le Raspberry Pi : autorisation système requise.": ["Unable to shut down the Raspberry Pi: system authorization required.", "Não foi possível desligar o Raspberry Pi: autorização do sistema necessária."],
     "Une mise à jour LifeBoard est déjà préparée. Termine cette mise à jour avant d’éteindre le Raspberry Pi.": ["A LifeBoard update is already prepared. Finish the update before shutting down the Raspberry Pi.", "Uma atualização do LifeBoard já está preparada. Conclua a atualização antes de desligar o Raspberry Pi."],
+    "Synchronisation mobile": ["Mobile synchronization", "Sincronização móvel"],
+    "Connecter un téléphone": ["Connect a phone", "Conectar um celular"],
+    "Connecte ton téléphone sur ton réseau domestique pour synchroniser tes courses, recettes, envies et tâches.": ["Connect your phone on your home network to sync shopping, recipes, cravings and tasks.", "Conecte seu celular à rede doméstica para sincronizar compras, receitas, vontades e tarefas."],
+    "Connexion mobile indisponible. Utilise l’écran local du Raspberry Pi.": ["Mobile connection unavailable. Use the Raspberry Pi's local screen.", "Conexão móvel indisponível. Use a tela local do Raspberry Pi."],
+    "Dans LifeboardMobile, ouvre les paramètres puis scanne ce QR code. Ne le partage pas hors de ton foyer.": ["Open settings in LifeboardMobile and scan this QR code. Do not share it outside your home.", "Abra as configurações do LifeboardMobile e escaneie este QR code. Não o compartilhe fora de casa."],
+    "Déconnecter tous les téléphones déjà associés ?": ["Disconnect all previously paired phones?", "Desconectar todos os celulares associados?"],
+    "Renouveler la clé de connexion": ["Renew connection key", "Renovar chave de conexão"],
     "Connexion interrompue": [
         "Connection interrupted",
         "Conexão interrompida"
