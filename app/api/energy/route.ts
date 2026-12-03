@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { randomBytes, createDecipheriv } from "node:crypto";
 import { decodeLinkyReadings, type Reading } from "@/lib/linkyReadings";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,53 +60,163 @@ function local(req: Request) {
     );
 }
 let busy = false;
+let transfer: {
+    id: string;
+    key: Buffer;
+    expires: number;
+    attempts: number;
+    completed: boolean;
+} | null = null;
+function configured(
+    c: Config,
+    body: Record<string, unknown>,
+    allowExisting = false,
+): Config | null {
+    const prm =
+        typeof body.prm === "string" && body.prm
+            ? body.prm
+            : allowExisting
+              ? c.prm
+              : "";
+    const token =
+        typeof body.token === "string" && body.token
+            ? body.token
+            : allowExisting
+              ? c.token
+              : "";
+    if (
+        !/^\d{14}$/.test(prm) ||
+        !token ||
+        token.length > 4096 ||
+        /[^\x21-\x7e]/.test(token) ||
+        ![body.price, body.subscription, body.budget].every(
+            (n) =>
+                typeof n === "number" &&
+                Number.isFinite(n) &&
+                n >= 0 &&
+                n <= 10000,
+        )
+    )
+        return null;
+    return {
+        ...c,
+        prm,
+        token,
+        price: body.price as number,
+        subscription: body.subscription as number,
+        budget: body.budget as number,
+        ...(prm !== c.prm
+            ? { readings: [], lastSync: 0 }
+            : token !== c.token
+              ? { lastSync: 0 }
+              : {}),
+    };
+}
 export async function POST(req: Request) {
-    if (!local(req))
-        return json(
-            {
-                error: "Configuration disponible uniquement sur l’écran LifeBoard.",
-            },
-            403,
-        );
     try {
-        const body = await req.json();
+        const raw = await req.text();
+        if (raw.length > 20000)
+            return json({ error: "Requête trop grande." }, 413);
+        const body = JSON.parse(raw);
+        if (body.action === "transfer.import") {
+            const t = transfer;
+            if (
+                !t ||
+                t.completed ||
+                t.expires < Date.now() ||
+                t.attempts >= 5 ||
+                body.id !== t.id
+            )
+                return json({ error: "QR code expiré ou déjà utilisé." }, 403);
+            if (busy)
+                return json(
+                    { error: "Synchronisation en cours. Réessaie." },
+                    409,
+                );
+            if (
+                typeof body.nonce !== "string" ||
+                !/^[a-f0-9]{24}$/.test(body.nonce) ||
+                typeof body.sealed !== "string" ||
+                !/^(?:[a-f0-9]{2}){17,9000}$/.test(body.sealed)
+            )
+                return json({ error: "Transfert invalide." }, 400);
+            t.attempts++;
+            try {
+                const bytes = Buffer.from(body.sealed, "hex");
+                const decipher = createDecipheriv(
+                    "aes-256-gcm",
+                    t.key,
+                    Buffer.from(body.nonce, "hex"),
+                );
+                decipher.setAAD(Buffer.from("lifeboard-energy-v1:" + t.id));
+                decipher.setAuthTag(bytes.subarray(-16));
+                const plain = Buffer.concat([
+                    decipher.update(bytes.subarray(0, -16)),
+                    decipher.final(),
+                ]);
+                const c = configured(
+                    read(),
+                    JSON.parse(plain.toString("utf8")),
+                );
+                if (!c) return json({ error: "Configuration invalide." }, 400);
+                save(c);
+                t.key.fill(0);
+                t.completed = true;
+                return json({ ok: true });
+            } catch {
+                return json({ error: "Transfert non authentifié." }, 403);
+            }
+        }
+        if (!local(req))
+            return json(
+                {
+                    error: "Configuration disponible uniquement sur l’écran LifeBoard.",
+                },
+                403,
+            );
+        if (body.action === "transfer.create") {
+            if (transfer) transfer.key.fill(0);
+            transfer = {
+                id: randomBytes(16).toString("hex"),
+                key: randomBytes(32),
+                expires: Date.now() + 5 * 60000,
+                attempts: 0,
+                completed: false,
+            };
+            return json({
+                type: "lifeboard-energy-transfer",
+                version: 1,
+                id: transfer.id,
+                key: transfer.key.toString("hex"),
+                expires: transfer.expires,
+            });
+        }
+        if (body.action === "transfer.status") {
+            return json({
+                completed:
+                    !!transfer && transfer.id === body.id && transfer.completed,
+                expired:
+                    !transfer ||
+                    transfer.id !== body.id ||
+                    transfer.expires < Date.now() ||
+                    transfer.attempts >= 5,
+            });
+        }
+        if (body.action === "transfer.cancel") {
+            if (transfer && transfer.id === body.id) {
+                transfer.key.fill(0);
+                transfer = null;
+            }
+            return json({ ok: true });
+        }
         let c = read();
         if (body.action === "read") return json(publicData(c));
         if (body.action === "save") {
             if (busy) return json({ error: "Synchronisation en cours." }, 409);
-            const prm =
-                    typeof body.prm === "string" && body.prm ? body.prm : c.prm,
-                token =
-                    typeof body.token === "string" && body.token
-                        ? body.token
-                        : c.token;
-            if (
-                !/^\d{14}$/.test(prm) ||
-                !token ||
-                token.length > 4096 ||
-                /[\r\n]/.test(token) ||
-                ![body.price, body.subscription, body.budget].every(
-                    (n) =>
-                        typeof n === "number" &&
-                        Number.isFinite(n) &&
-                        n >= 0 &&
-                        n <= 10000,
-                )
-            )
+            const next = configured(c, body, true);
+            if (!next)
                 return json({ error: "PRM, jeton ou tarifs invalides." }, 400);
-            c = {
-                ...c,
-                prm,
-                token,
-                price: body.price,
-                subscription: body.subscription,
-                budget: body.budget,
-                ...(prm !== c.prm
-                    ? { readings: [], lastSync: 0 }
-                    : token !== c.token
-                      ? { lastSync: 0 }
-                      : {}),
-            };
+            c = next;
             save(c);
             return json(publicData(c));
         }

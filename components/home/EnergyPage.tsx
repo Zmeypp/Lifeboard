@@ -1,5 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
+import QRCode from "react-qr-code";
+type Transfer = {
+    type: string;
+    version: number;
+    id: string;
+    key: string;
+    expires: number;
+};
 type Energy = {
     configured: boolean;
     prm: string;
@@ -20,6 +28,43 @@ export default function EnergyPage() {
         [budget, setBudget] = useState(""),
         [error, setError] = useState(""),
         [busy, setBusy] = useState(false);
+    const [transfer, setTransfer] = useState<Transfer | null>(null);
+    const [transferNote, setTransferNote] = useState("");
+    async function transferAction(action: string, id?: string) {
+        const r = await fetch("/api/energy", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, id }),
+        });
+        if (!r.ok) throw Error("Transfert indisponible");
+        return r.json();
+    }
+    useEffect(() => {
+        if (!transfer) return;
+        let cancelled = false;
+        const timer = setInterval(async () => {
+            try {
+                const result = await transferAction(
+                    "transfer.status",
+                    transfer.id,
+                );
+                if (cancelled) return;
+                if (result.completed) {
+                    setTransfer(null);
+                    setTransferNote("Configuration reçue depuis le téléphone.");
+                    await call("read");
+                } else if (result.expired) {
+                    setTransfer(null);
+                    setTransferNote("QR code expiré. Génère-en un nouveau.");
+                }
+            } catch {}
+        }, 1800);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+            void transferAction("transfer.cancel", transfer.id).catch(() => {});
+        };
+    }, [transfer]);
     async function call(action: string, extra: Record<string, unknown> = {}) {
         setBusy(true);
         setError("");
@@ -53,7 +98,7 @@ export default function EnergyPage() {
     useEffect(() => {
         if (data?.configured && Date.now() - data.lastSync > 6 * 3600000)
             void call("refresh");
-    }, [data?.configured]);
+    }, [data?.configured, data?.lastSync]);
     const recent = data?.readings.slice(-30) ?? [],
         month = new Intl.DateTimeFormat("en-CA", {
             timeZone: "Europe/Paris",
@@ -173,6 +218,54 @@ export default function EnergyPage() {
                     , puis saisis ton PRM (14 chiffres) et ton jeton personnel
                     ici. Ils restent sur ton Raspberry.
                 </p>
+                <div className="rounded-2xl bg-white/5 p-4 mb-4">
+                    <h3 className="font-bold mb-2">
+                        Configurer depuis LifeBoard Mobile
+                    </h3>
+                    <p className="text-sm text-slate-400 mb-3">
+                        Enregistre ton compteur sur ton téléphone, puis scanne
+                        ce QR code depuis sa page Électricité. Le transfert est
+                        chiffré et le code expire après cinq minutes.
+                    </p>
+                    {!transfer ? (
+                        <button
+                            className="lb-primary"
+                            type="button"
+                            onClick={() =>
+                                void transferAction("transfer.create")
+                                    .then(setTransfer)
+                                    .catch(() =>
+                                        setTransferNote(
+                                            "Transfert indisponible.",
+                                        ),
+                                    )
+                            }
+                        >
+                            Afficher le QR code de transfert
+                        </button>
+                    ) : (
+                        <div className="flex flex-col items-center gap-3">
+                            <div className="bg-white rounded-xl p-3">
+                                <QRCode
+                                    value={JSON.stringify(transfer)}
+                                    size={210}
+                                />
+                            </div>
+                            <button
+                                className="lb-secondary"
+                                type="button"
+                                onClick={() => setTransfer(null)}
+                            >
+                                Annuler
+                            </button>
+                        </div>
+                    )}
+                    {transferNote && (
+                        <p className="text-teal-300 mt-2" role="status">
+                            {transferNote}
+                        </p>
+                    )}
+                </div>
                 <form
                     className="grid gap-3"
                     onSubmit={(e) => {
