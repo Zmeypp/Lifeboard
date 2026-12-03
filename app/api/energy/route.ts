@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { decodeLinkyReadings, type Reading } from "@/lib/linkyReadings";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-type Reading = { date: string; kwh: number };
 type Config = {
     prm: string;
     token: string;
@@ -57,47 +57,6 @@ function local(req: Request) {
         req.headers.get("origin") === `http://${host}` &&
         req.headers.get("sec-fetch-site") === "same-origin"
     );
-}
-// Only readings carrying an explicit energy unit are accepted. Never guess Wh vs kWh.
-function decode(raw: unknown): Reading[] {
-    const readings = new Map<string, number>();
-    let conflicting = false;
-    function walk(v: unknown, unit?: string) {
-        if (Array.isArray(v)) {
-            v.forEach((x) => walk(x, unit));
-            return;
-        }
-        if (!v || typeof v !== "object") return;
-        const o = v as Record<string, unknown>;
-        const u = String(
-            o.unite ?? o.unit ?? o.uniteMesure ?? unit ?? "",
-        ).toLowerCase();
-        const date = String(
-            o.date ?? o.dateMesure ?? o.horodate ?? o.dateDebut ?? "",
-        ).slice(0, 10);
-        const value = o.valeur ?? o.value ?? o.quantite;
-        if (
-            /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-            value !== undefined &&
-            ["wh", "kwh", "whr", "kwh", "kwhr"].includes(u)
-        ) {
-            const n = Number(value);
-            if (Number.isFinite(n) && n >= 0) {
-                const kwh = n / (u === "wh" || u === "whr" ? 1000 : 1);
-                if (readings.has(date) && readings.get(date) !== kwh)
-                    conflicting = true;
-                readings.set(date, kwh);
-            }
-        }
-        for (const child of Object.values(o))
-            if (typeof child === "object") walk(child, u);
-    }
-    walk(raw);
-    return conflicting
-        ? []
-        : [...readings]
-              .map(([date, kwh]) => ({ date, kwh }))
-              .sort((a, b) => a.date.localeCompare(b.date));
 }
 let busy = false;
 export async function POST(req: Request) {
@@ -187,7 +146,12 @@ export async function POST(req: Request) {
                     },
                     502,
                 );
-            const readings = decode(await r.json());
+            const readings = decodeLinkyReadings(
+                await r.json(),
+                c.prm,
+                start.toISOString().slice(0, 10),
+                date,
+            );
             if (!readings.length)
                 return json(
                     {
