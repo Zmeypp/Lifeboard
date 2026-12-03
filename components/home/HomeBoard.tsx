@@ -4,6 +4,7 @@ import { useI18n } from "@/components/i18n/LanguageProvider";
 
 import {
     useEffect,
+    useMemo,
     useRef,
     useState,
     type FormEvent,
@@ -42,6 +43,9 @@ import {
     type AppSettings,
 } from "@/data/settings";
 import type { MealDay, MealPlan } from "@/types/mealPlan";
+import { applyRecipeEdits, recipeKey, scaleRecipe } from "@/lib/recipeEdits";
+import CalendarPage, { type CalendarEvent } from "./CalendarPage";
+import EnergyPage from "./EnergyPage";
 import SystemSettings from "./SystemSettings";
 import QRCode from "react-qr-code";
 import WeatherPage from "@/components/weather/WeatherPage";
@@ -59,7 +63,7 @@ import {
 } from "@/lib/foodPreferences";
 
 type Page =
-    "home" | "meals" | "shopping" | "house" | "weather" | "settings" | "food";
+    "home" | "meals" | "shopping" | "house" | "weather" | "settings" | "food" | "calendar" | "energy";
 type Task = {
     id: string;
     name: string;
@@ -74,6 +78,9 @@ type HomeData = {
     cooked: string[];
     bought: string[];
     selected: string | null;
+    edits: Record<string, MealDay>;
+    history: Record<string, { recipe: MealDay; rating: number; favorite: boolean; saved: string }>;
+    events: CalendarEvent[];
 };
 type Generation = {
     isGenerating: boolean;
@@ -92,6 +99,8 @@ const pages = [
     { id: "shopping", label: "Courses", icon: ShoppingCart },
     { id: "house", label: "Maison", icon: ListChecks },
     { id: "weather", label: "Météo", icon: CloudSun },
+    { id: "calendar", label: "Calendrier", icon: Clock },
+    { id: "energy", label: "Électricité", icon: RefreshCw },
     { id: "food", label: "Alimentation", icon: SlidersHorizontal },
     { id: "settings", label: "Paramètres", icon: Settings },
 ] as const;
@@ -138,6 +147,9 @@ const initial: HomeData = {
     cooked: [],
     bought: [],
     selected: null,
+    edits: {},
+    history: {},
+    events: [],
 };
 const key = "lifeboard_home_v1";
 const categoryNames: Record<string, string> = {
@@ -228,7 +240,14 @@ export default function HomeBoard() {
     const [setupOpen, setSetupOpen] = useState(false);
     const [data, setData] = useState(initial);
     const [ready, setReady] = useState(false);
-    const [plan, setPlan] = useState<MealPlan | null>(null);
+    const [basePlan, setPlan] = useState<MealPlan | null>(null);
+    const plan = useMemo(() => basePlan ? applyRecipeEdits(basePlan, data.edits) : null, [basePlan, data.edits]);
+    const [showHistory, setShowHistory] = useState(false);
+    const [historyDetail, setHistoryDetail] = useState<string | null>(null);
+    const [revision, setRevision] = useState("");
+    const [revising, setRevising] = useState(false);
+    const [revisionError, setRevisionError] = useState("");
+    const revisionTarget=useRef<string|null>(null);
     const [generation, setGeneration] = useState<Generation | null>(null);
     const [requesting, setRequesting] = useState(false);
     const [generationError, setGenerationError] = useState("");
@@ -259,6 +278,46 @@ export default function HomeBoard() {
     const qrScroll = useTouchScroll();
 
     useEffect(() => {
+        if (!ready || !plan) return;
+        setData(d => {
+            const history = {...d.history};
+            let changed = false;
+            for (const recipe of plan.days) {
+                const id = recipeKey(plan, recipe);
+                if (!history[id] || JSON.stringify(history[id].recipe) !== JSON.stringify(recipe)) {
+                    history[id] = {...(history[id] ?? {rating:0,favorite:false,saved:plan.generated_at}), recipe};
+                    changed = true;
+                }
+            }
+            const edits=Object.fromEntries(Object.entries(d.edits).filter(([id])=>id.startsWith(plan.generated_at+":")));
+            return changed||Object.keys(edits).length!==Object.keys(d.edits).length ? {...d, history,edits} : d;
+        });
+    }, [ready, plan]);
+
+    function replaceRecipe(recipe: MealDay) {
+        if (!plan || !detail || generation?.isGenerating||data.cooked.includes(mealId(plan,detail))) return;
+        const estimated=plan.budget.estimated-detail.meal.estimated_cost+recipe.meal.estimated_cost;
+        if (!window.confirm("Modifier cette recette ? Les quantités de courses seront recalculées et les articles de cette sélection devront être vérifiés de nouveau."+(estimated>plan.budget.max?" Attention : le budget initial sera dépassé.":""))) return;
+        const oldId = mealId(plan, detail), newId = mealId(plan, recipe);
+        setData(d => ({...d, edits:{...d.edits,[recipeKey(plan, detail)]:recipe}, bought:d.bought.filter(id=>!id.startsWith(plan.generated_at+":")), selected:d.selected===oldId?newId:d.selected, cooked:d.cooked.map(id=>id===oldId?newId:id)}));
+        setDetail(recipe);
+    }
+
+    async function reviseRecipe() {
+        if (!detail || !revision.trim() || revising) return;
+        const target=plan&&mealId(plan,detail);
+        revisionTarget.current=target;
+        setRevising(true); setRevisionError("");
+        try {
+            const r = await fetch("/api/meals/revise", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recipe:detail,request:revision,preferences:food,language})});
+            const result = await r.json();
+            if (!r.ok) throw Error(result.error || "Modification impossible");
+            if(revisionTarget.current===target) {replaceRecipe(result.recipe); setRevision("");}
+        } catch(e) {setRevisionError(e instanceof Error?e.message:"Modification impossible");}
+        finally {setRevising(false);}
+    }
+
+    useEffect(() => {
         try {
             const saved = localStorage.getItem(key);
             if (saved) setData({ ...initial, ...JSON.parse(saved) });
@@ -284,7 +343,10 @@ export default function HomeBoard() {
         return () => clearInterval(timer);
     }, []);
     useEffect(() => {
-        if (ready) localStorage.setItem(key, JSON.stringify(data));
+        if (ready) {
+            try {localStorage.setItem(key, JSON.stringify(data));}
+            catch {setGenerationError("Le stockage local est plein. Les dernières modifications n’ont pas pu être sauvegardées.");}
+        }
     }, [data, ready]);
     useEffect(() => {
         if (ready)
@@ -368,7 +430,7 @@ export default function HomeBoard() {
         ? Object.entries(plan.shopping_list).flatMap(([category, items]) =>
               items.map((item, index) => ({
                   ...item,
-                  id: `${plan.generated_at}:${category}:${index}`,
+                  id: plan===basePlan ? `${plan.generated_at}:${category}:${index}` : `${plan.generated_at}:edited:${category}:${encodeURIComponent(item.name)}:${encodeURIComponent(item.unit)}:${item.quantity}`,
                   category,
               })),
           )
@@ -394,6 +456,8 @@ export default function HomeBoard() {
                     })),
                 ],
                 tasks: data.tasks,
+                events: data.events,
+                history: Object.entries(data.history).sort((a,b)=>Number(b[1].favorite)-Number(a[1].favorite)||b[1].saved.localeCompare(a[1].saved)).slice(0,200).map(([id,h])=>({id,title:h.recipe.meal.title,description:h.recipe.meal.description,minutes:h.recipe.meal.total_time,portions:h.recipe.meal.portions,cooked:data.cooked.includes(id+":"+h.recipe.meal.title),image:"",ingredients:h.recipe.ingredients,steps:h.recipe.recipe.map(s=>s.text),rating:h.rating,favorite:h.favorite,saved:h.saved})),
                 wishes: food.wishes,
                 updatedAt: Date.now(),
                 meals:
@@ -450,6 +514,10 @@ export default function HomeBoard() {
                 setData((d) => {
                     let next = d;
                     for (const op of ops) {
+                        if(op.kind==="recipe.rate"&&next.history[op.itemId])next={...next,history:{...next.history,[op.itemId]:{...next.history[op.itemId],rating:op.rating}}};
+                        if(op.kind==="recipe.favorite"&&next.history[op.itemId])next={...next,history:{...next.history,[op.itemId]:{...next.history[op.itemId],favorite:op.favorite}}};
+                        if(op.kind==="event.add"&&!next.events.some(e=>e.id===op.itemId))next={...next,events:[...next.events,{id:op.itemId,title:op.title,date:op.date,time:op.time,repeat:op.repeat}]};
+                        if(op.kind==="event.delete")next={...next,events:next.events.filter(e=>e.id!==op.itemId)};
                         if (op.kind === "shopping.set")
                             next = {
                                 ...next,
@@ -717,6 +785,7 @@ export default function HomeBoard() {
         ...data.shopping.filter((i) => !i.done).map((i) => i.name),
     ].join("\n");
     const changePage = (next: Page) => {
+        revisionTarget.current=null;
         setPage(next);
         setDetail(null);
         setShowQr(false);
@@ -1088,6 +1157,7 @@ export default function HomeBoard() {
                                 </p>
                             )}
                             <div className="mb-4 flex flex-wrap items-center gap-3">
+                                <button className="lb-secondary" onClick={()=>setShowHistory(v=>!v)}>{tr(showHistory ? "Sélection actuelle" : "Historique et favoris")}</button>
                                 <button
                                     className="lb-secondary flex items-center gap-2"
                                     onClick={() => changePage("food")}
@@ -1124,13 +1194,15 @@ export default function HomeBoard() {
                                     </button>
                                 )}
                             </div>
-                            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-4">
+                            {showHistory ? <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+                                {Object.entries(data.history).sort((a,b)=>Number(b[1].favorite)-Number(a[1].favorite)||b[1].saved.localeCompare(a[1].saved)).map(([id,h])=><button key={id} className="lb-panel text-left" onClick={()=>setHistoryDetail(id)}><p className="text-teal-300">{h.favorite?"♥ ":""}{"★".repeat(h.rating)}</p><h3 className="font-bold">{h.recipe.meal.title}</h3><p className="text-slate-400">{h.recipe.meal.portions} portions · {h.recipe.meal.total_time} min</p></button>)}
+                            </div> : <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-4">
                                 {(showCooked
                                     ? (plan?.days ?? [])
                                     : available
                                 ).map(mealCard)}
-                            </div>
-                            {!available.length && !showCooked && (
+                            </div>}
+                            {!showHistory && !available.length && !showCooked && (
                                 <div className="lb-empty lb-panel">
                                     <ChefHat size={36} />
                                     {tr(
@@ -1142,6 +1214,7 @@ export default function HomeBoard() {
                     )}
                     {page === "shopping" && (
                         <>
+                            {plan&&plan!==basePlan&&<p className="lb-panel mb-4 text-amber-200">Liste recalculée après modification des recettes. Les quantités sont celles requises par les plats ; les conditionnements et prix restent à vérifier.</p>}
                             <div className="lb-page-heading lb-section-hero lb-section-shopping mb-4">
                                 <div>
                                     <p className="lb-eyebrow">
@@ -1433,6 +1506,8 @@ export default function HomeBoard() {
                             </div>
                         </>
                     )}
+                    {page === "calendar" && <CalendarPage events={data.events} onChange={events=>setData(d=>({...d,events}))}/>}
+                    {page === "energy" && <EnergyPage/>}
                     {page === "weather" && (
                         <WeatherPage
                             weather={weather}
@@ -1480,6 +1555,16 @@ export default function HomeBoard() {
                     onConfirm={(slots) => void generate(slots)}
                 />
             )}
+            {historyDetail && data.history[historyDetail] && (()=> {
+                const h=data.history[historyDetail];
+                return <div className="lb-overlay"><section className="lb-panel max-h-[90vh] overflow-y-auto w-full max-w-3xl" data-lb-scroll {...recipeScroll}>
+                    <div className="flex justify-between"><h2 className="text-2xl font-bold">{h.recipe.meal.title}</h2><button className="lb-icon" onClick={()=>setHistoryDetail(null)}><X/></button></div>
+                    <div className="flex gap-2 my-3">{[1,2,3,4,5].map(n=><button key={n} className="lb-secondary" aria-label={`Note ${n}/5`} onClick={()=>setData(d=>({...d,history:{...d.history,[historyDetail]:{...h,rating:n}}}))}>{n<=h.rating?"★":"☆"}</button>)}<button className="lb-secondary" onClick={()=>setData(d=>({...d,history:{...d.history,[historyDetail]:{...h,favorite:!h.favorite}}}))}>{h.favorite?"♥ Favori":"♡ Favori"}</button></div>
+                    <button className="lb-primary mb-4" onClick={()=>{setFood(f=>({...f,wishes:[...new Set([...f.wishes,h.recipe.meal.title.slice(0,100)])]}));setHistoryDetail(null);}}>{tr("Ajouter aux envies")}</button>
+                    <h3 className="font-bold">Ingrédients</h3>{h.recipe.ingredients.map((i,n)=><p key={n} className="lb-row">{i.quantity} {i.unit} {i.name}</p>)}
+                    <h3 className="font-bold mt-4">Préparation</h3>{h.recipe.recipe.map(s=><p key={s.step} className="lb-row">{s.step}. {s.text}</p>)}
+                </section></div>;
+            })()}
             {detail && plan && (
                 <div className="lb-overlay">
                     <section className="lb-panel flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden">
@@ -1496,7 +1581,7 @@ export default function HomeBoard() {
                             <button
                                 className="lb-icon"
                                 aria-label={tr("Fermer")}
-                                onClick={() => setDetail(null)}
+                                onClick={() => {revisionTarget.current=null;setDetail(null);setRevision("");setRevisionError("");}}
                             >
                                 <X />
                             </button>
@@ -1511,6 +1596,15 @@ export default function HomeBoard() {
                                 <p className="my-4 text-slate-300">
                                     {detail.meal.description}
                                 </p>
+                                {data.history[recipeKey(plan,detail)]&&<button className="lb-secondary mb-3" onClick={()=>{revisionTarget.current=null;setHistoryDetail(recipeKey(plan,detail));setDetail(null);}}>{tr("★ Noter / ajouter aux favoris")}</button>}
+                                {!data.cooked.includes(mealId(plan,detail)) && <div className="lb-panel mb-4 space-y-3">
+                                    <p className="font-bold">{tr("Modifier la recette")}</p>
+                                    <div className="flex items-center gap-3"><button className="lb-secondary" disabled={revising||detail.meal.portions<=1} onClick={()=>replaceRecipe(scaleRecipe(detail,detail.meal.portions-1))}>−</button><span>{detail.meal.portions} portions</span><button className="lb-secondary" disabled={revising||detail.meal.portions>=24} onClick={()=>replaceRecipe(scaleRecipe(detail,detail.meal.portions+1))}>+</button></div>
+                                    <textarea className="lb-field w-full" placeholder="Ex. remplacer la viande par des légumes…" value={revision} maxLength={500} onChange={e=>setRevision(e.target.value)}/>
+                                    <button className="lb-primary" disabled={revising||generation?.isGenerating||!revision.trim()} onClick={()=>void reviseRecipe()}>{tr(revising?"Modification en cours…":"Modifier avec l’IA")}</button>
+                                    {revisionError && <p role="alert" className="text-rose-300">{revisionError}</p>}
+                                    <p className="text-xs text-slate-400">Les quantités sont ajustées ; vérifie les temps de cuisson et les prix des courses.</p>
+                                </div>}
                                 <h3 className="mb-2 font-bold text-teal-300">
                                     {tr("Ingrédients")}
                                 </h3>
@@ -1545,6 +1639,7 @@ export default function HomeBoard() {
                         <div className="mt-4 flex flex-wrap gap-3">
                             <button
                                 className="lb-secondary flex-1"
+                                disabled={revising||data.cooked.includes(mealId(plan,detail))}
                                 onClick={() => {
                                     setData((d) => ({
                                         ...d,
@@ -1552,14 +1647,12 @@ export default function HomeBoard() {
                                     }));
                                     setDetail(null);
                                 }}
-                                disabled={data.cooked.includes(
-                                    mealId(plan, detail),
-                                )}
                             >
                                 {tr("Garder pour mon prochain repas")}
                             </button>
                             <button
                                 className="lb-primary flex-1"
+                                disabled={revising}
                                 onClick={() => markCooked(detail)}
                             >
                                 {data.cooked.includes(mealId(plan, detail))

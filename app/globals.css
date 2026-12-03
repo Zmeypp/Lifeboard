@@ -198,6 +198,16 @@ body {
 .lb-select option {
     background: #10212b;
 }
+.lb-input,
+.lb-field {
+    border: 1px solid #b6d2be30;
+    background: #24322b;
+    color: #e9f4ed;
+    border-radius: 12px;
+    padding: 11px 14px;
+    min-height: 44px;
+    max-width: 100%;
+}
 .lb-icon {
     display: grid;
     place-items: center;

@@ -26,6 +26,8 @@ export type CompanionMeal = {
     steps: string[];
 };
 export type CompanionSnapshot = {
+    events?: {id:string;title:string;date:string;time:string;repeat:"none"|"weekly"|"monthly"}[];
+    history?: (CompanionMeal & {rating:number;favorite:boolean;saved:string})[];
     shopping: CompanionShopping[];
     tasks: CompanionTask[];
     meals: CompanionMeal[];
@@ -39,6 +41,10 @@ export type CompanionOperation = { id: string } & (
     | { kind: "wish.add"; name: string }
     | { kind: "wish.remove"; name: string }
     | { kind: "meal.set"; itemId: string; cooked: boolean }
+    | { kind: "recipe.rate"; itemId: string; rating: number }
+    | { kind: "recipe.favorite"; itemId: string; favorite: boolean }
+    | { kind: "event.add"; itemId:string; title:string; date:string; time:string; repeat:"none"|"weekly"|"monthly" }
+    | { kind: "event.delete"; itemId:string }
 );
 
 // Persist a separate kiosk key so a LAN client cannot use a mobile token to publish or pair.
@@ -79,6 +85,14 @@ export function validCompanionOperation(v: unknown): v is CompanionOperation {
             return short(op.name, 100);
         case "meal.set":
             return short(op.itemId, 500) && typeof op.cooked === "boolean";
+        case "recipe.rate":
+            return short(op.itemId,500)&&typeof op.rating==="number"&&Number.isInteger(op.rating)&&op.rating>=0&&op.rating<=5;
+        case "recipe.favorite":
+            return short(op.itemId,500)&&typeof op.favorite==="boolean";
+        case "event.add":
+            return short(op.itemId,100)&&short(op.title,150)&&typeof op.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(op.date)&&typeof op.time==="string"&&/^(?:[0-2]\d:[0-5]\d)?$/.test(op.time)&&["none","weekly","monthly"].includes(String(op.repeat));
+        case "event.delete":
+            return short(op.itemId,100);
         default:
             return false;
     }

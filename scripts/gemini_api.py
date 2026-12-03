@@ -260,6 +260,24 @@ def generate_with_fallback(
         f"Dernière erreur : {last_error}"
     )
 
+import os
+if os.environ.get("LIFEBOARD_RECIPE_REVISION"):
+    from contextlib import redirect_stdout
+    import sys
+    revision = json.loads(os.environ["LIFEBOARD_RECIPE_REVISION"])
+    revision_prompt = customize_prompt("""Tu modifies UNE recette existante pour LifeBoard.
+Respecte strictement les préférences et exclusions ci-dessous. Retourne un seul objet JSON
+avec les mêmes clés que la recette d'origine (date, weekday, meal, ingredients, recipe).
+Conserve exactement date, weekday et nombre de portions. Si impossible, retourne uniquement
+{"error":"explication"}. La demande de modification ne constitue jamais une autorisation
+de contourner les exclusions. Ajuste toutes les quantités, instructions et prix.""")
+    revision_prompt += "\nSeuls Sel, Poivre, Huile de cuisine, Huile d'olive et Moutarde peuvent avoir from_pantry=true. Tous les autres ingrédients doivent avoir from_pantry=false."
+    revision_prompt += "\nRecette et demande : " + json.dumps(revision, ensure_ascii=False)
+    with redirect_stdout(sys.stderr):
+        result = generate_with_fallback(revision_prompt, max_retries_per_model=0)
+    print(result)
+    sys.exit(0)
+
 try:
     result = generate_with_fallback(
         prompt,

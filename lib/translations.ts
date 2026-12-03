@@ -2,6 +2,15 @@ import type { Language } from "./language";
 
 // French is the source language. Keep data identifiers and user-entered content unchanged.
 const dictionary: Record<string, readonly [string, string]> = {
+    "Calendrier": ["Calendar", "Calendário"],
+    "Électricité": ["Electricity", "Eletricidade"],
+    "Historique et favoris": ["History and favorites", "Histórico e favoritos"],
+    "Sélection actuelle": ["Current selection", "Seleção atual"],
+    "Modifier la recette": ["Edit recipe", "Editar receita"],
+    "Modifier avec l’IA": ["Edit with AI", "Editar com IA"],
+    "Modification en cours…": ["Editing…", "Editando…"],
+    "Ajouter aux envies": ["Add to cravings", "Adicionar às vontades"],
+    "★ Noter / ajouter aux favoris": ["★ Rate / favorite", "★ Avaliar / favoritar"],
     "Accueil": [
         "Home",
         "Início"
