@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomBytes, createDecipheriv } from "node:crypto";
 import { decodeLinkyReadings, type Reading } from "@/lib/linkyReadings";
+import { validCycleDay, parisDate } from "@/lib/energyCycle";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Config = {
@@ -11,6 +12,7 @@ type Config = {
     price: number;
     subscription: number;
     budget: number;
+    cycleDay: number;
     readings: Reading[];
     lastSync: number;
 };
@@ -22,6 +24,7 @@ const defaults: Config = {
     price: 0,
     subscription: 0,
     budget: 0,
+    cycleDay: 1,
     readings: [],
     lastSync: 0,
 };
@@ -45,6 +48,7 @@ function publicData(c: Config) {
         price: c.price,
         subscription: c.subscription,
         budget: c.budget,
+        cycleDay: c.cycleDay,
         readings: c.readings,
         lastSync: c.lastSync,
     };
@@ -84,7 +88,9 @@ function configured(
             : allowExisting
               ? c.token
               : "";
+    const cycleDay = body.cycleDay ?? c.cycleDay;
     if (
+        !validCycleDay(cycleDay) ||
         !/^\d{14}$/.test(prm) ||
         !token ||
         token.length > 4096 ||
@@ -105,9 +111,10 @@ function configured(
         price: body.price as number,
         subscription: body.subscription as number,
         budget: body.budget as number,
+        cycleDay,
         ...(prm !== c.prm
             ? { readings: [], lastSync: 0 }
-            : token !== c.token
+            : token !== c.token || cycleDay !== c.cycleDay
               ? { lastSync: 0 }
               : {}),
     };
@@ -226,14 +233,9 @@ export async function POST(req: Request) {
         if (Date.now() - c.lastSync < 6 * 3600000) return json(publicData(c));
         busy = true;
         try {
-            const date = new Intl.DateTimeFormat("en-CA", {
-                timeZone: "Europe/Paris",
-                year: "numeric",
-                month: "2-digit",
-                day: "2-digit",
-            }).format(new Date());
+            const date = parisDate();
             const start = new Date(date + "T12:00:00Z");
-            start.setUTCDate(start.getUTCDate() - 30);
+            start.setUTCDate(start.getUTCDate() - 32);
             const url = new URL(
                 "https://conso.boris.sh/api/consommation_quotidienne",
             );

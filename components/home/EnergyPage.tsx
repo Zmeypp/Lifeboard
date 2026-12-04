@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import QRCode from "react-qr-code";
+import { energyCycleStats, parisDate } from "@/lib/energyCycle";
 type Transfer = {
     type: string;
     version: number;
@@ -14,6 +15,7 @@ type Energy = {
     price: number;
     subscription: number;
     budget: number;
+    cycleDay: number;
     readings: { date: string; kwh: number }[];
     lastSync: number;
 };
@@ -26,10 +28,16 @@ export default function EnergyPage() {
         [price, setPrice] = useState(""),
         [subscription, setSubscription] = useState(""),
         [budget, setBudget] = useState(""),
+        [cycleDay, setCycleDay] = useState("1"),
         [error, setError] = useState(""),
         [busy, setBusy] = useState(false);
     const [transfer, setTransfer] = useState<Transfer | null>(null);
     const [transferNote, setTransferNote] = useState("");
+    const [today, setToday] = useState(parisDate);
+    useEffect(() => {
+        const timer = setInterval(() => setToday(parisDate()), 60000);
+        return () => clearInterval(timer);
+    }, []);
     async function transferAction(action: string, id?: string) {
         const r = await fetch("/api/energy", {
             method: "POST",
@@ -81,6 +89,7 @@ export default function EnergyPage() {
                 setPrice(String(d.price));
                 setSubscription(String(d.subscription));
                 setBudget(String(d.budget));
+                setCycleDay(String(d.cycleDay ?? 1));
             }
             if (action === "save") {
                 setPrm("");
@@ -99,20 +108,25 @@ export default function EnergyPage() {
         if (data?.configured && Date.now() - data.lastSync > 6 * 3600000)
             void call("refresh");
     }, [data?.configured, data?.lastSync]);
-    const recent = data?.readings.slice(-30) ?? [],
-        month = new Intl.DateTimeFormat("en-CA", {
-            timeZone: "Europe/Paris",
-            year: "numeric",
-            month: "2-digit",
-        })
-            .format(new Date())
-            .slice(0, 7);
-    const total =
-        data?.readings
-            .filter((r) => r.date.startsWith(month))
-            .reduce((n, r) => n + r.kwh, 0) ?? 0;
-    const cost = total * (data?.price ?? 0) + (data?.subscription ?? 0),
+    const recent = data?.readings.slice(-30) ?? [];
+    const stats = energyCycleStats(
+        today,
+        data?.cycleDay ?? 1,
+        data?.readings ?? [],
+        data?.price ?? 0,
+        data?.subscription ?? 0,
+        data?.budget ?? 0,
+    );
+    const total = stats.kwh,
+        cost = stats.cost,
         max = Math.max(1, ...recent.map((r) => r.kwh));
+    const dateLabel = (d: string) =>
+        new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "Europe/Paris",
+        });
     return (
         <>
             <div className="lb-page-heading lb-section-hero mb-4">
@@ -142,12 +156,17 @@ export default function EnergyPage() {
                             ? format(recent.at(-1)!.kwh) + " kWh"
                             : "—",
                     ],
-                    ["Ce mois-ci", format(total) + " kWh"],
                     [
-                        "Estimation du mois",
-                        data?.price
+                        "Cycle en cours",
+                        stats.observed ? format(total) + " kWh" : "—",
+                    ],
+                    [
+                        "Coût estimé du cycle à ce jour",
+                        data?.price && stats.observed
                             ? format(cost) + " €"
-                            : "Tarif non renseigné",
+                            : data?.price
+                              ? "En attente de relevés"
+                              : "Tarif non renseigné",
                     ],
                 ].map(([label, value]) => (
                     <div className="lb-panel" key={label}>
@@ -156,6 +175,32 @@ export default function EnergyPage() {
                     </div>
                 ))}
             </div>
+            {data?.configured && (
+                <div className="lb-panel mb-4 space-y-2">
+                    <h2 className="font-bold">Période de facturation</h2>
+                    <p className="text-teal-300 text-xl font-bold">
+                        {dateLabel(stats.start)} – {dateLabel(stats.lastDay)}
+                    </p>
+                    <p>
+                        {stats.remaining} jour(s) restant(s) · {stats.observed}/
+                        {stats.elapsed} jours échus relevés
+                    </p>
+                    <p className="text-xl font-bold">
+                        Projection en fin de cycle :{" "}
+                        {stats.projectedKwh === null
+                            ? "—"
+                            : format(stats.projectedKwh) + " kWh"}
+                        {stats.projectedCost !== null
+                            ? " · " + format(stats.projectedCost) + " €"
+                            : ""}
+                    </p>
+                    <p className="text-xs text-slate-400">
+                        Projection basée sur la moyenne des jours disponibles,
+                        abonnement inclus une seule fois. Les jours non reçus ne
+                        sont pas comptés comme zéro.
+                    </p>
+                </div>
+            )}
             <section className="lb-panel mb-4">
                 <h2 className="font-bold mb-3">30 derniers relevés</h2>
                 {recent.length ? (
@@ -183,11 +228,14 @@ export default function EnergyPage() {
                         Aucune donnée synchronisée.
                     </p>
                 )}
-                {data?.budget ? (
+                {data?.budget &&
+                stats.budgetPercent !== null &&
+                stats.observed ? (
                     <>
                         <p className="mt-4">
-                            Budget mensuel : {format(cost)} € /{" "}
-                            {format(data.budget)} €
+                            Budget du cycle : {format(cost)} € /{" "}
+                            {format(data.budget)} € (
+                            {format(stats.budgetPercent)} %)
                         </p>
                         <progress
                             className="w-full accent-teal-400"
@@ -276,6 +324,7 @@ export default function EnergyPage() {
                             price: Number(price),
                             subscription: Number(subscription),
                             budget: Number(budget),
+                            cycleDay: Number(cycleDay),
                         });
                     }}
                 >
@@ -288,6 +337,23 @@ export default function EnergyPage() {
                             value={prm}
                             onChange={(e) => setPrm(e.target.value)}
                         />
+                    </label>
+                    <label>
+                        Jour de début du cycle (1 à 31)
+                        <select
+                            className="lb-select w-full"
+                            value={cycleDay}
+                            onChange={(e) => setCycleDay(e.target.value)}
+                        >
+                            {Array.from({ length: 31 }, (_, i) => (
+                                <option key={i + 1} value={i + 1}>
+                                    {i + 1}
+                                </option>
+                            ))}
+                        </select>
+                        <span className="text-xs text-slate-400">
+                            Ex. 23 : du 23 au 22 inclus du mois suivant.
+                        </span>
                     </label>
                     <label>
                         Jeton Conso API{" "}
