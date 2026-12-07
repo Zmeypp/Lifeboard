@@ -44,6 +44,7 @@ import {
 } from "@/data/settings";
 import type { MealDay, MealPlan } from "@/types/mealPlan";
 import { applyRecipeEdits, recipeKey, scaleRecipe } from "@/lib/recipeEdits";
+import {commitRecipeCart,type RecipeDraft,type RevisionReceipt} from "@/lib/recipeCart";
 import CalendarPage, { type CalendarEvent } from "./CalendarPage";
 import EnergyPage from "./EnergyPage";
 import SystemSettings from "./SystemSettings";
@@ -79,6 +80,8 @@ type HomeData = {
     bought: string[];
     selected: string | null;
     edits: Record<string, MealDay>;
+    drafts: Record<string,RecipeDraft>;
+    revisionReceipts: RevisionReceipt[];
     history: Record<string, { recipe: MealDay; rating: number; favorite: boolean; saved: string }>;
     events: CalendarEvent[];
 };
@@ -148,6 +151,8 @@ const initial: HomeData = {
     bought: [],
     selected: null,
     edits: {},
+    drafts:{},
+    revisionReceipts:[],
     history: {},
     events: [],
 };
@@ -247,7 +252,9 @@ export default function HomeBoard() {
     const [revision, setRevision] = useState("");
     const [revising, setRevising] = useState(false);
     const [revisionError, setRevisionError] = useState("");
-    const revisionTarget=useRef<string|null>(null);
+    const [cartOpen,setCartOpen]=useState(false);
+    const [cartProgress,setCartProgress]=useState("");
+    const commitLock=useRef(false);
     const [generation, setGeneration] = useState<Generation | null>(null);
     const [requesting, setRequesting] = useState(false);
     const [generationError, setGenerationError] = useState("");
@@ -276,6 +283,11 @@ export default function HomeBoard() {
     const recipeScroll = useTouchScroll();
     const sidebarScroll = useTouchScroll();
     const qrScroll = useTouchScroll();
+    const latest=useRef({data,plan,generation});
+    latest.current={data,plan,generation};
+    const drafts=Object.entries(data.drafts).filter(([id])=>plan&&id.startsWith(plan.generated_at+":"));
+    const changeCount=drafts.reduce((n,[,d])=>n+Number(d.portions!==d.original.meal.portions)+d.requests.length,0);
+    const detailDraft=plan&&detail?data.drafts[recipeKey(plan,detail)]:undefined;
 
     useEffect(() => {
         if (!ready || !plan) return;
@@ -290,31 +302,58 @@ export default function HomeBoard() {
                 }
             }
             const edits=Object.fromEntries(Object.entries(d.edits).filter(([id])=>id.startsWith(plan.generated_at+":")));
-            return changed||Object.keys(edits).length!==Object.keys(d.edits).length ? {...d, history,edits} : d;
+            const drafts=Object.fromEntries(Object.entries(d.drafts).filter(([id])=>id.startsWith(plan.generated_at+":")));
+            return changed||Object.keys(edits).length!==Object.keys(d.edits).length||Object.keys(drafts).length!==Object.keys(d.drafts).length ? {...d, history,edits,drafts} : d;
         });
     }, [ready, plan]);
 
-    function replaceRecipe(recipe: MealDay) {
-        if (!plan || !detail || generation?.isGenerating||data.cooked.includes(mealId(plan,detail))) return;
-        const estimated=plan.budget.estimated-detail.meal.estimated_cost+recipe.meal.estimated_cost;
-        if (!window.confirm("Modifier cette recette ? Les quantités de courses seront recalculées et les articles de cette sélection devront être vérifiés de nouveau."+(estimated>plan.budget.max?" Attention : le budget initial sera dépassé.":""))) return;
-        const oldId = mealId(plan, detail), newId = mealId(plan, recipe);
-        setData(d => ({...d, edits:{...d.edits,[recipeKey(plan, detail)]:recipe}, bought:d.bought.filter(id=>!id.startsWith(plan.generated_at+":")), selected:d.selected===oldId?newId:d.selected, cooked:d.cooked.map(id=>id===oldId?newId:id)}));
-        setDetail(recipe);
+    function updateDraft(id:string, update:(d:RecipeDraft)=>RecipeDraft, original?:MealDay){
+        if(commitLock.current)return;
+        setData(d=>{
+            const old=d.drafts[id]??(original?{portions:original.meal.portions,requests:[],original}:null);
+            if(!old)return d;
+            const next=update(old), drafts={...d.drafts};
+            if(next.portions===next.original.meal.portions&&!next.requests.length)delete drafts[id];else drafts[id]=next;
+            return {...d,drafts};
+        });
     }
-
-    async function reviseRecipe() {
-        if (!detail || !revision.trim() || revising) return;
-        const target=plan&&mealId(plan,detail);
-        revisionTarget.current=target;
-        setRevising(true); setRevisionError("");
-        try {
-            const r = await fetch("/api/meals/revise", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recipe:detail,request:revision,preferences:food,language})});
-            const result = await r.json();
-            if (!r.ok) throw Error(result.error || "Modification impossible");
-            if(revisionTarget.current===target) {replaceRecipe(result.recipe); setRevision("");}
-        } catch(e) {setRevisionError(e instanceof Error?e.message:"Modification impossible");}
-        finally {setRevising(false);}
+    function queuePortions(portions:number){
+        if(!plan||!detail||portions<1||portions>24)return;
+        updateDraft(recipeKey(plan,detail),d=>({...d,portions}),detail);
+    }
+    function queueRevision(){
+        if(!plan||!detail||!revision.trim()||commitLock.current)return;
+        const request=revision.trim();
+        if([...(detailDraft?.requests??[]),request].join("\n").length>500){setRevisionError("Les demandes de ce plat sont limitées à 500 caractères au total.");return;}
+        updateDraft(recipeKey(plan,detail),d=>({...d,requests:[...d.requests,request]}),detail);
+        setRevision("");setRevisionError("");
+    }
+    async function validateCart(){
+        if(!plan||!drafts.length||commitLock.current||generation?.isGenerating)return;
+        const snapshot=plan, pending=drafts;
+        commitLock.current=true;setRevising(true);setRevisionError("");
+        const replacements:Record<string,MealDay>={};
+        try{
+            for(let i=0;i<pending.length;i++){
+                const [id,draft]=pending[i];
+                setCartProgress(`Plat ${i+1}/${pending.length} : ${draft.original.meal.title}`);
+                if(latest.current.data.cooked.includes(mealId(snapshot,draft.original)))throw Error("Un plat a déjà été cuisiné. Retire-le du récapitulatif.");
+                let recipe=scaleRecipe(draft.original,draft.portions);
+                if(draft.requests.length){
+                    const r=await fetch("/api/meals/revise",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recipe,request:draft.requests.join("\n"),preferences:food,language})});
+                    const result=await r.json();if(!r.ok)throw Error(result.error||"Modification impossible");recipe=result.recipe;
+                }
+                replacements[id]=recipe;
+            }
+            const current=latest.current;
+            if(current.plan?.generated_at!==snapshot.generated_at||current.generation?.isGenerating||pending.some(([id,d])=>current.data.cooked.includes(mealId(snapshot,d.original))||JSON.stringify(current.plan?.days.find(m=>recipeKey(snapshot,m)===id))!==JSON.stringify(d.original)))throw Error("La sélection a changé. Aucune modification appliquée.");
+            const estimated=snapshot.budget.estimated+pending.reduce((n,[id,d])=>n+replacements[id].meal.estimated_cost-d.original.meal.estimated_cost,0);
+            if(estimated>snapshot.budget.max&&!window.confirm(`La sélection estimée atteint ${estimated.toFixed(2)} € (budget ${snapshot.budget.max} €). Valider quand même ?`))return;
+            const receipt:RevisionReceipt={id:uid(),date:new Date().toISOString(),items:pending.map(([id,d])=>({title:d.original.meal.title,newTitle:replacements[id].meal.title,from:d.original.meal.portions,to:replacements[id].meal.portions,requests:d.requests}))};
+            setData(d=>commitRecipeCart(d,snapshot,pending,replacements,receipt));
+            setDetail(null);setCartOpen(false);setRevision("");
+        }catch(e){setRevisionError(e instanceof Error?e.message:"Modification impossible");}
+        finally{commitLock.current=false;setRevising(false);setCartProgress("");}
     }
 
     useEffect(() => {
@@ -516,7 +555,7 @@ export default function HomeBoard() {
                     for (const op of ops) {
                         if(op.kind==="recipe.rate"&&next.history[op.itemId])next={...next,history:{...next.history,[op.itemId]:{...next.history[op.itemId],rating:op.rating}}};
                         if(op.kind==="recipe.favorite"&&next.history[op.itemId])next={...next,history:{...next.history,[op.itemId]:{...next.history[op.itemId],favorite:op.favorite}}};
-                        if(op.kind==="event.add"&&!next.events.some(e=>e.id===op.itemId))next={...next,events:[...next.events,{id:op.itemId,title:op.title,date:op.date,time:op.time,repeat:op.repeat}]};
+                        if(op.kind==="event.add"&&!next.events.some(e=>e.id===op.itemId))next={...next,events:[...next.events,{id:op.itemId,title:op.title,date:op.date,time:op.time,repeat:op.repeat,interval:op.interval,until:op.until}]};
                         if(op.kind==="event.delete")next={...next,events:next.events.filter(e=>e.id!==op.itemId)};
                         if (op.kind === "shopping.set")
                             next = {
@@ -627,6 +666,7 @@ export default function HomeBoard() {
     }
     function markCooked(meal: MealDay) {
         if (!plan) return;
+        if(commitLock.current||data.drafts[recipeKey(plan,meal)]){setCartOpen(true);return;}
         const id = mealId(plan, meal);
         setData((d) => ({
             ...d,
@@ -638,7 +678,7 @@ export default function HomeBoard() {
         setDetail(null);
     }
     async function generate(slots: RecipeSlot[]) {
-        if (requesting || generation?.isGenerating) return;
+        if (requesting || generation?.isGenerating || commitLock.current || changeCount) return;
         if (
             available.length &&
             !window.confirm(
@@ -756,7 +796,7 @@ export default function HomeBoard() {
             <button
                 key={mealId(plan, m)}
                 className={`lb-meal text-left ${isCooked ? "opacity-60" : ""}`}
-                onClick={() => setDetail(m)}
+                onClick={() => {setRevision("");setRevisionError("");setDetail(m);}}
             >
                 <FoodImage plan={plan} meal={m} />
                 <div className="p-3">
@@ -774,6 +814,7 @@ export default function HomeBoard() {
                         </span>
                     </div>
                     <h3 className="font-bold leading-tight">{m.meal.title}</h3>
+                    {data.drafts[recipeKey(plan,m)]&&<p className="mt-1 text-xs text-amber-300">Modification en attente</p>}
                 </div>
             </button>
         );
@@ -785,7 +826,6 @@ export default function HomeBoard() {
         ...data.shopping.filter((i) => !i.done).map((i) => i.name),
     ].join("\n");
     const changePage = (next: Page) => {
-        revisionTarget.current=null;
         setPage(next);
         setDetail(null);
         setShowQr(false);
@@ -1109,14 +1149,16 @@ export default function HomeBoard() {
                                 <button
                                     className="lb-primary flex items-center gap-2"
                                     disabled={
-                                        requesting || generation?.isGenerating
+                                        requesting || generation?.isGenerating || revising || changeCount>0
                                     }
                                     onClick={() => setSetupOpen(true)}
                                 >
                                     <RefreshCw size={18} />{" "}
                                     {tr("Nouvelle sélection")}
                                 </button>
+                                <button className="lb-secondary" onClick={()=>{setRevisionError("");setCartOpen(true);}}>Modifications ({changeCount})</button>
                             </div>
+                            {changeCount>0&&<p className="lb-panel mb-4 text-amber-200">Des modifications sont en attente. Valide-les ou retire-les du récapitulatif avant de créer une nouvelle sélection.</p>}
                             {(generation?.isGenerating || requesting) && (
                                 <div className="lb-panel mb-4">
                                     <p className="font-bold">
@@ -1565,7 +1607,26 @@ export default function HomeBoard() {
                     <h3 className="font-bold mt-4">Préparation</h3>{h.recipe.recipe.map(s=><p key={s.step} className="lb-row">{s.step}. {s.text}</p>)}
                 </section></div>;
             })()}
-            {detail && plan && (
+            {cartOpen&& <div className="lb-overlay"><section className="lb-panel flex flex-col w-full max-w-3xl max-h-[92vh] overflow-hidden">
+                <div className="flex items-center justify-between mb-4"><div><p className="lb-eyebrow">RÉCAPITULATIF</p><h2 className="text-2xl font-bold">Mes modifications ({changeCount})</h2></div><button className="lb-icon" disabled={revising} onClick={()=>setCartOpen(false)}><X/></button></div>
+                <div className="lb-scroll overflow-y-auto min-h-0 flex-1 space-y-3" data-lb-scroll {...recipeScroll}>
+                    <p className="text-slate-400">Les recettes et les courses restent inchangées jusqu’à la validation. Tu peux retirer chaque modification.</p>
+                    {!drafts.length&&<p className="lb-panel">Aucune modification en attente.</p>}
+                    {drafts.map(([id,d])=><div key={id} className="lb-panel space-y-2"><div className="flex items-center justify-between"><h3 className="font-bold">{d.original.meal.title}</h3><button className="lb-secondary" disabled={revising} onClick={()=>updateDraft(id,x=>({...x,portions:x.original.meal.portions,requests:[]}))}>Retirer le plat</button></div>
+                        {d.portions!==d.original.meal.portions&&<div className="lb-row flex justify-between"><span>{d.original.meal.portions} → {d.portions} portions</span><button className="lb-secondary" disabled={revising} onClick={()=>updateDraft(id,x=>({...x,portions:x.original.meal.portions}))}>Retirer</button></div>}
+                        {d.requests.map((request,i)=><div className="lb-row flex items-center justify-between gap-2" key={i}><span className="break-words min-w-0">IA : {request}</span><button className="lb-secondary" disabled={revising} onClick={()=>updateDraft(id,x=>({...x,requests:x.requests.filter((_,n)=>n!==i)}))}>Retirer</button></div>)}
+                    </div>)}
+                    {revisionError && <p role="alert" className="text-rose-300">{revisionError}</p>}
+                    {revising&&<p className="text-teal-300 animate-pulse">{cartProgress} · aucune modification appliquée pour l’instant…</p>}
+                    <details className="lb-panel"><summary className="font-bold cursor-pointer">Historique des validations ({data.revisionReceipts.length})</summary>{data.revisionReceipts.map(r=><div key={r.id} className="border-t border-white/10 py-3 mt-2"><p className="text-sm text-slate-400">{new Date(r.date).toLocaleString(locale)}</p>{r.items.map((item,i)=><div key={i} className="mt-2"><p className="font-bold">{item.title}{item.newTitle!==item.title?" → "+item.newTitle:""}</p><p>{item.from} → {item.to} portions</p>{item.requests.map((s,n)=><p key={n} className="text-sm text-slate-400">{s}</p>)}</div>)}</div>)}</details>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                    <button className="lb-secondary flex-1" disabled={revising} onClick={()=>setCartOpen(false)}>Continuer mes modifications</button>
+                    <button className="lb-primary flex-1" disabled={revising||!changeCount||generation?.isGenerating} onClick={()=>void validateCart()}>{revising?"Validation en cours…":`Valider les ${changeCount} modification(s)`}</button>
+                </div>
+                <p className="text-xs text-slate-400 mt-2">La liste de courses de la sélection sera recalculée une seule fois ; les articles déjà cochés devront être revérifiés.</p>
+            </section></div>}
+            {detail && plan && !cartOpen && (
                 <div className="lb-overlay">
                     <section className="lb-panel flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden">
                         <div className="mb-4 flex items-start justify-between gap-3">
@@ -1581,7 +1642,7 @@ export default function HomeBoard() {
                             <button
                                 className="lb-icon"
                                 aria-label={tr("Fermer")}
-                                onClick={() => {revisionTarget.current=null;setDetail(null);setRevision("");setRevisionError("");}}
+                                onClick={() => {setDetail(null);setRevision("");setRevisionError("");}}
                             >
                                 <X />
                             </button>
@@ -1596,14 +1657,15 @@ export default function HomeBoard() {
                                 <p className="my-4 text-slate-300">
                                     {detail.meal.description}
                                 </p>
-                                {data.history[recipeKey(plan,detail)]&&<button className="lb-secondary mb-3" onClick={()=>{revisionTarget.current=null;setHistoryDetail(recipeKey(plan,detail));setDetail(null);}}>{tr("★ Noter / ajouter aux favoris")}</button>}
+                                {data.history[recipeKey(plan,detail)]&&<button className="lb-secondary mb-3" onClick={()=>{setHistoryDetail(recipeKey(plan,detail));setDetail(null);setRevision("");}}>{tr("★ Noter / ajouter aux favoris")}</button>}
                                 {!data.cooked.includes(mealId(plan,detail)) && <div className="lb-panel mb-4 space-y-3">
                                     <p className="font-bold">{tr("Modifier la recette")}</p>
-                                    <div className="flex items-center gap-3"><button className="lb-secondary" disabled={revising||detail.meal.portions<=1} onClick={()=>replaceRecipe(scaleRecipe(detail,detail.meal.portions-1))}>−</button><span>{detail.meal.portions} portions</span><button className="lb-secondary" disabled={revising||detail.meal.portions>=24} onClick={()=>replaceRecipe(scaleRecipe(detail,detail.meal.portions+1))}>+</button></div>
+                                    <div className="flex items-center gap-3"><button className="lb-secondary" disabled={revising||(detailDraft?.portions??detail.meal.portions)<=1} onClick={()=>queuePortions((detailDraft?.portions??detail.meal.portions)-1)}>−</button><span>{detailDraft?.portions??detail.meal.portions} portions {detailDraft?.portions!==undefined&&detailDraft.portions!==detail.meal.portions?" (en attente)":""}</span><button className="lb-secondary" disabled={revising||(detailDraft?.portions??detail.meal.portions)>=24} onClick={()=>queuePortions((detailDraft?.portions??detail.meal.portions)+1)}>+</button></div>
                                     <textarea className="lb-field w-full" placeholder="Ex. remplacer la viande par des légumes…" value={revision} maxLength={500} onChange={e=>setRevision(e.target.value)}/>
-                                    <button className="lb-primary" disabled={revising||generation?.isGenerating||!revision.trim()} onClick={()=>void reviseRecipe()}>{tr(revising?"Modification en cours…":"Modifier avec l’IA")}</button>
+                                    <button className="lb-primary" disabled={revising||generation?.isGenerating||!revision.trim()} onClick={queueRevision}>Ajouter la demande IA au récapitulatif</button>
+                                    <button className="lb-secondary" onClick={()=>{setRevisionError("");setCartOpen(true);}}>Voir le récapitulatif ({changeCount})</button>
                                     {revisionError && <p role="alert" className="text-rose-300">{revisionError}</p>}
-                                    <p className="text-xs text-slate-400">Les quantités sont ajustées ; vérifie les temps de cuisson et les prix des courses.</p>
+                                    <p className="text-xs text-slate-400">Les modifications seront appliquées ensemble après validation. Les quantités affichées restent celles de la recette actuelle.</p>
                                 </div>}
                                 <h3 className="mb-2 font-bold text-teal-300">
                                     {tr("Ingrédients")}

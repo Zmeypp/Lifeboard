@@ -1,3 +1,4 @@
+import { validDate,validRepeat,validInterval,type CalendarEvent,type Repeat } from "./calendarRecurrence";
 export type CompanionShopping = {
     id: string;
     name: string;
@@ -26,7 +27,7 @@ export type CompanionMeal = {
     steps: string[];
 };
 export type CompanionSnapshot = {
-    events?: {id:string;title:string;date:string;time:string;repeat:"none"|"weekly"|"monthly"}[];
+    events?: CalendarEvent[];
     history?: (CompanionMeal & {rating:number;favorite:boolean;saved:string})[];
     shopping: CompanionShopping[];
     tasks: CompanionTask[];
@@ -43,7 +44,7 @@ export type CompanionOperation = { id: string } & (
     | { kind: "meal.set"; itemId: string; cooked: boolean }
     | { kind: "recipe.rate"; itemId: string; rating: number }
     | { kind: "recipe.favorite"; itemId: string; favorite: boolean }
-    | { kind: "event.add"; itemId:string; title:string; date:string; time:string; repeat:"none"|"weekly"|"monthly" }
+    | { kind: "event.add"; itemId:string; title:string; date:string; time:string; repeat:Repeat; interval?:number; until?:string }
     | { kind: "event.delete"; itemId:string }
 );
 
@@ -90,7 +91,7 @@ export function validCompanionOperation(v: unknown): v is CompanionOperation {
         case "recipe.favorite":
             return short(op.itemId,500)&&typeof op.favorite==="boolean";
         case "event.add":
-            return short(op.itemId,100)&&short(op.title,150)&&typeof op.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(op.date)&&typeof op.time==="string"&&/^(?:[0-2]\d:[0-5]\d)?$/.test(op.time)&&["none","weekly","monthly"].includes(String(op.repeat));
+            return short(op.itemId,100)&&short(op.title,150)&&validDate(op.date)&&typeof op.time==="string"&&/^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/.test(op.time)&&validRepeat(op.repeat)&&(op.interval===undefined||validInterval(op.interval))&&(op.until===undefined||(validDate(op.until)&&op.until>=op.date));
         case "event.delete":
             return short(op.itemId,100);
         default:

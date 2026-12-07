@@ -1,24 +1,14 @@
 "use client";
 import { useState } from "react";
-export type CalendarEvent = {
-    id: string;
-    title: string;
-    date: string;
-    time: string;
-    repeat: "none" | "weekly" | "monthly";
-};
+import {
+    occurs,
+    repeatLabel,
+    validInterval,
+    type CalendarEvent,
+} from "@/lib/calendarRecurrence";
+export type { CalendarEvent } from "@/lib/calendarRecurrence";
 const iso = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-function occurs(e: CalendarEvent, date: string) {
-    if (date < e.date) return false;
-    if (e.repeat === "monthly") return date.slice(-2) === e.date.slice(-2);
-    if (e.repeat === "weekly")
-        return (
-            new Date(date + "T12:00:00").getDay() ===
-            new Date(e.date + "T12:00:00").getDay()
-        );
-    return date === e.date;
-}
 export default function CalendarPage({
     events,
     onChange,
@@ -33,6 +23,8 @@ export default function CalendarPage({
     const [title, setTitle] = useState("");
     const [time, setTime] = useState("");
     const [repeat, setRepeat] = useState<CalendarEvent["repeat"]>("none");
+    const [interval, setInterval] = useState("1");
+    const [until, setUntil] = useState("");
     const count = new Date(
             month.getFullYear(),
             month.getMonth() + 1,
@@ -140,7 +132,11 @@ export default function CalendarPage({
                             >
                                 <span>
                                     {e.time} {e.title}
-                                    {e.repeat !== "none" ? " ↻" : ""}
+                                    {e.repeat !== "none" && (
+                                        <small className="block text-teal-300">
+                                            ↻ {repeatLabel(e)}
+                                        </small>
+                                    )}
                                 </span>
                                 <button
                                     aria-label="Supprimer"
@@ -165,7 +161,13 @@ export default function CalendarPage({
                         className="space-y-3"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            if (!title.trim()) return;
+                            if (
+                                !title.trim() ||
+                                (repeat !== "none" &&
+                                    (!validInterval(Number(interval)) ||
+                                        (until && until < selected)))
+                            )
+                                return;
                             onChange([
                                 ...events,
                                 {
@@ -174,10 +176,21 @@ export default function CalendarPage({
                                     date: selected,
                                     time,
                                     repeat,
+                                    interval:
+                                        repeat === "none"
+                                            ? 1
+                                            : Number(interval),
+                                    until:
+                                        repeat !== "none" && until
+                                            ? until
+                                            : undefined,
                                 },
                             ]);
                             setTitle("");
                             setTime("");
+                            setInterval("1");
+                            setUntil("");
+                            setRepeat("none");
                         }}
                     >
                         <input
@@ -204,9 +217,58 @@ export default function CalendarPage({
                             }
                         >
                             <option value="none">Une fois</option>
-                            <option value="weekly">Chaque semaine</option>
-                            <option value="monthly">Chaque mois</option>
+                            <option value="daily">Jour(s)</option>
+                            <option value="weekly">Semaine(s)</option>
+                            <option value="monthly">Mois</option>
+                            <option value="yearly">Année(s)</option>
                         </select>
+                        {repeat !== "none" && (
+                            <div className="space-y-2">
+                                <label className="block">
+                                    Répéter tous les{" "}
+                                    <input
+                                        className="lb-input w-24"
+                                        type="number"
+                                        min="1"
+                                        max="999"
+                                        step="1"
+                                        required
+                                        value={interval}
+                                        onChange={(e) =>
+                                            setInterval(e.target.value)
+                                        }
+                                    />{" "}
+                                    {repeat === "daily"
+                                        ? "jour(s)"
+                                        : repeat === "weekly"
+                                          ? "semaine(s)"
+                                          : repeat === "monthly"
+                                            ? "mois"
+                                            : "an(s)"}
+                                </label>
+                                <label className="block">
+                                    Fin facultative{" "}
+                                    <input
+                                        className="lb-input"
+                                        type="date"
+                                        min={selected}
+                                        value={until}
+                                        onChange={(e) =>
+                                            setUntil(e.target.value)
+                                        }
+                                    />
+                                </label>
+                                <p className="text-sm text-slate-400">
+                                    {repeatLabel({
+                                        repeat,
+                                        interval: Number(interval),
+                                        until,
+                                    })}
+                                    . Pour les mois courts, le dernier jour est
+                                    utilisé.
+                                </p>
+                            </div>
+                        )}
                         <button className="lb-primary w-full">
                             Ajouter l’événement
                         </button>
