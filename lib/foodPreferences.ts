@@ -1,3 +1,5 @@
+import { validMealSchedule, type MealSchedule } from "./mealSchedule";
+
 export type Exclusion = {
     name: string;
     mode: "total" | "fresh" | "except" | "limit" | "avoid" | "family";
@@ -126,6 +128,7 @@ export type RecipeSlot = {
     portions: number;
     wish: string;
     temporaryExceptions?: TemporaryException[];
+    schedule?: MealSchedule;
 };
 export const equipmentOptions = [
     "Plaques de cuisson",
@@ -318,7 +321,14 @@ export function validSlots(
 ): slots is RecipeSlot[] {
     return (
         Array.isArray(slots) &&
-        slots.length === p.count &&
+        slots.length >= 1 && slots.length <= 14 &&
+        (slots.some((s) => s?.schedule !== undefined)
+            ? slots.every((s, i) => validMealSchedule(s?.schedule) &&
+                s.schedule.nextLunch < s.portions &&
+                slots.every((other, j) => i === j || !other?.schedule ||
+                    (!(s.schedule.day === other.schedule.day && s.schedule.service === other.schedule.service) &&
+                     !(s.schedule.nextLunch > 0 && other.schedule.day === s.schedule.day + 1 && other.schedule.service === "lunch"))))
+            : slots.length === p.count) &&
         slots.every(
             (s) =>
                 s &&

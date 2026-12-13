@@ -272,6 +272,8 @@ Conserve exactement date, weekday et nombre de portions. Si impossible, retourne
 {"error":"explication"}. La demande de modification ne constitue jamais une autorisation
 de contourner les exclusions. Ajuste toutes les quantités, instructions et prix.""")
     revision_prompt += "\nSeuls Sel, Poivre, Huile de cuisine, Huile d'olive et Moutarde peuvent avoir from_pantry=true. Tous les autres ingrédients doivent avoir from_pantry=false."
+    if (revision["recipe"].get("schedule") or {}).get("mode") == "reheat":
+        revision_prompt += "\nConserve le mode prêt à réchauffer : un seul plat complet acheté déjà préparé, sans assemblage, à réchauffer au micro-ondes ou au four selon l'équipement autorisé. Indique meal.reheat_method (microwave ou oven) et donne une ou deux étapes qui suivent l'emballage."
     revision_prompt += "\nRecette et demande : " + json.dumps(revision, ensure_ascii=False)
     with redirect_stdout(sys.stderr):
         result = generate_with_fallback(revision_prompt, max_retries_per_model=0)
@@ -303,6 +305,9 @@ try:
     # Convertit le texte en objet Python
     data = json.loads(result)
     validate_requested_plan(data)
+    for day, slot in zip(data["days"], SLOTS):
+        if "schedule" in slot:
+            day["schedule"] = slot["schedule"]
     data["selection_id"] = CONFIG.get("selectionId")
     data["requested_wishes"] = [slot["wish"] for slot in SLOTS if slot["wish"]]
 

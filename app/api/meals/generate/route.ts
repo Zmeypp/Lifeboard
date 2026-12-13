@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
             const normalized = normalizePreferences(body.preferences);
             if (!normalized || !validSlots(body.slots, normalized))
                 throw Error();
-            preferences = normalized;
+            preferences = { ...normalized, count: body.slots.length };
             slots = body.slots;
             if (body.language !== undefined && !isLanguage(body.language)) throw Error();
             if (isLanguage(body.language)) language = body.language;

@@ -27,6 +27,7 @@ import {
 import useTouchScroll from "@/hooks/useTouchScroll";
 import FamilyRulesPanel from "./FamilyRulesPanel";
 import WishExceptions, { type WishCatalog } from "./WishExceptions";
+import { mealWeekdays } from "@/lib/mealSchedule";
 
 function SearchAdd({
     label,
@@ -624,7 +625,27 @@ export function GenerationSetup({
     onConfirm: (slots: RecipeSlot[]) => void;
 }) {
     const { tr } = useI18n();
-    const [slots, setSlots] = useState(() => defaultSlots(preferences));
+    const [weekly, setWeekly] = useState(true);
+    const [freeSlots, setFreeSlots] = useState(() => defaultSlots(preferences));
+    const [week, setWeek] = useState(() => Array.from({ length: 14 }, (_, i) => ({
+        mode: (i % 2 ? "cook" : "skip") as "cook" | "reheat" | "skip",
+        nextLunch: false,
+        slot: { portions: 1, wish: "" } as RecipeSlot,
+    })));
+    const indices = week.flatMap((entry, i) => entry.mode === "skip" ||
+        (i > 0 && i % 2 === 0 && week[i - 1].nextLunch) ? [] : [i]);
+    const slots = weekly ? indices.map((i): RecipeSlot => {
+        const entry = week[i];
+        const nextLunch = entry.nextLunch ? 1 : 0;
+        return {
+            ...entry.slot,
+            portions: entry.slot.portions + nextLunch,
+            schedule: { day: Math.floor(i / 2), service: i % 2 ? "dinner" : "lunch", mode: entry.mode === "reheat" ? "reheat" : "cook", nextLunch },
+        };
+    }) : freeSlots;
+    const slotLabel = (slot: RecipeSlot, i: number) => slot.schedule
+        ? `${tr(mealWeekdays[slot.schedule.day])} · ${tr(slot.schedule.service === "lunch" ? "Midi" : "Soir")}`
+        : `${tr("Recette")} ${i + 1}`;
     const [catalog, setCatalog] = useState<WishCatalog>({});
     const [loadingCatalog, setLoadingCatalog] = useState(false);
     const hasWish = slots.some((s) => s.wish);
@@ -656,19 +677,15 @@ export function GenerationSetup({
     }, [hasWish, preferences.exclusions]);
     const scroll = useTouchScroll();
     function edit(i: number, patch: Partial<RecipeSlot>) {
-        setSlots((s) =>
-            s.map((v, j) =>
-                i === j
-                    ? {
-                          ...v,
-                          ...patch,
-                          ...(patch.wish !== undefined && patch.wish !== v.wish
-                              ? { temporaryExceptions: [] }
-                              : {}),
-                      }
-                    : v,
-            ),
-        );
+        const update = (v: RecipeSlot) => ({
+            ...v, ...patch,
+            ...(patch.wish !== undefined && patch.wish !== v.wish ? { temporaryExceptions: [] } : {}),
+        });
+        if (weekly) {
+            setWeek((entries) => entries.map((v, j) => j === indices[i] ? { ...v, slot: update(v.slot) } : v));
+        } else {
+            setFreeSlots((entries) => entries.map((v, j) => i === j ? update(v) : v));
+        }
     }
     return (
         <div className="lb-overlay">
@@ -684,7 +701,7 @@ export function GenerationSetup({
                             {tr("Configurer ta sélection")}
                         </h2>
                         <p className="text-slate-400 text-sm">
-                            {tr("{count} recettes libres · budget {budget} € · sans jour attribué", {count:preferences.count,budget:preferences.budget})}
+                            {weekly ? `${slots.length} repas · ${tr("Budget")} ${preferences.budget} €` : tr("{count} recettes libres · budget {budget} € · sans jour attribué", {count:preferences.count,budget:preferences.budget})}
                         </p>
                     </div>
                     <button
@@ -700,21 +717,61 @@ export function GenerationSetup({
                     data-lb-scroll
                     {...scroll}
                 >
-                    <p className="text-sm text-teal-300">
+                    <label className="flex items-center flex-wrap gap-2">
+                        {tr("Organisation")}
+                        <select className="lb-select" value={weekly ? "week" : "free"} onChange={(e) => setWeekly(e.target.value === "week")}>
+                            <option value="week">{tr("Planning midi et soir")}</option>
+                            <option value="free">{tr("Sélection libre")}</option>
+                        </select>
+                    </label>
+                    {weekly && <div className="space-y-2">
+                        {mealWeekdays.map((day, dayIndex) => (
+                            <div key={day} className="lb-recipe-setup rounded-xl p-3 grid gap-2 sm:grid-cols-[6rem_1fr_1fr]">
+                                <strong>{tr(day)}</strong>
+                                {(["Midi", "Soir"] as const).map((service, serviceIndex) => {
+                                    const index = dayIndex * 2 + serviceIndex;
+                                    const entry = week[index];
+                                    const leftover = index > 0 && serviceIndex === 0 && week[index - 1].nextLunch;
+                                    return <div key={service}>
+                                        <label className="flex flex-col gap-1 text-sm">
+                                            {tr(service)}
+                                            {leftover ? <span className="text-teal-300">{tr("Portion prévue la veille")}</span> :
+                                                <select className="lb-select w-full" value={entry.mode} onChange={(e) => {
+                                                    const mode = e.target.value as typeof entry.mode;
+                                                    setWeek((entries) => entries.map((v, j) => j === index ? { ...v, mode, nextLunch: mode !== "skip" && v.nextLunch } : v));
+                                                }}>
+                                                    <option value="cook">{tr("À cuisiner")}</option>
+                                                    <option value="reheat">{tr("Prêt à réchauffer")}</option>
+                                                    <option value="skip">{tr("Rien de prévu")}</option>
+                                                </select>}
+                                        </label>
+                                        {serviceIndex === 1 && entry.mode !== "skip" && <label className="mt-2 flex items-center gap-2 text-sm">
+                                            <input type="checkbox" checked={entry.nextLunch} onChange={(e) => {
+                                                const nextLunch = e.target.checked;
+                                                setWeek((entries) => entries.map((v, j) => j === index ? { ...v, nextLunch, slot: { ...v.slot, portions: nextLunch ? Math.min(v.slot.portions, 11) : v.slot.portions } } : v));
+                                            }} />
+                                            {tr("Prévoir 1 portion pour demain midi")}
+                                        </label>}
+                                    </div>;
+                                })}
+                            </div>
+                        ))}
+                    </div>}
+                    {!weekly && <p className="text-sm text-teal-300">
                         {tr("Choisis les portions de chaque recette. Pour un invité, mets 4 portions sur le plat souhaité et associe éventuellement une envie.")}
-                    </p>
+                    </p>}
                     {slots.map((s, i) => (
                         <div className="lb-recipe-setup rounded-xl p-3" key={i}>
                             <div className="flex flex-wrap items-center gap-3">
                                 <strong className="min-w-24">
-                                    {tr("Recette")} {i + 1}
+                                    {slotLabel(s, i)}
                                 </strong>
                                 <label className="flex items-center gap-2 text-sm">
-                                    {tr("Portions")}
+                                    {tr(weekly ? "Portions à table" : "Portions")}
                                     <select
                                         aria-label={`${tr("Portions")} · ${tr("Recette")} ${i + 1}`}
                                         className="lb-select"
-                                        value={s.portions}
+                                        value={s.portions - (s.schedule?.nextLunch ?? 0)}
                                         onChange={(e) =>
                                             edit(i, {
                                                 portions: Number(
@@ -724,7 +781,7 @@ export function GenerationSetup({
                                         }
                                     >
                                         {Array.from(
-                                            { length: 12 },
+                                            { length: 12 - (s.schedule?.nextLunch ?? 0) },
                                             (_, n) => n + 1,
                                         ).map((n) => (
                                             <option key={n}>{n}</option>
@@ -754,6 +811,7 @@ export function GenerationSetup({
                                     ))}
                                 </select>
                             </div>
+                            {!!s.schedule?.nextLunch && <p className="text-xs text-teal-300">{tr("1 portion supplémentaire pour demain midi, incluse dans les courses.")}</p>}
                             {s.wish && (
                                 <WishExceptions
                                     wish={s.wish}
@@ -781,7 +839,7 @@ export function GenerationSetup({
                     </button>
                     <button
                         className="lb-primary flex-1"
-                        disabled={hasWish && loadingCatalog}
+                        disabled={!slots.length || (hasWish && loadingCatalog)}
                         onClick={() => onConfirm(slots)}
                     >
                         {hasWish && loadingCatalog

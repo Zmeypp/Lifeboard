@@ -57,6 +57,7 @@ import {
 import useWeatherForecast from "@/hooks/useWeatherForecast";
 import useTouchScroll from "@/hooks/useTouchScroll";
 import FoodPreferencesPage, { GenerationSetup } from "./FoodPreferences";
+import { mealWeekdays } from "@/lib/mealSchedule";
 import {
     defaultFoodPreferences,
     normalizePreferences,
@@ -318,7 +319,7 @@ export default function HomeBoard() {
         });
     }
     function queuePortions(portions:number){
-        if(!plan||!detail||portions<1||portions>24)return;
+        if(!plan||!detail||portions<1+(detail.schedule?.nextLunch??0)||portions>24)return;
         updateDraft(recipeKey(plan,detail),d=>({...d,portions}),detail);
     }
     function queueRevision(){
@@ -341,7 +342,7 @@ export default function HomeBoard() {
                 let recipe=scaleRecipe(draft.original,draft.portions);
                 if(draft.requests.length){
                     const r=await fetch("/api/meals/revise",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recipe,request:draft.requests.join("\n"),preferences:food,language})});
-                    const result=await r.json();if(!r.ok)throw Error(result.error||"Modification impossible");recipe=result.recipe;
+                    const result=await r.json();if(!r.ok)throw Error(result.error||"Modification impossible");recipe={...result.recipe,schedule:draft.original.schedule};
                 }
                 replacements[id]=recipe;
             }
@@ -814,6 +815,11 @@ export default function HomeBoard() {
                         </span>
                     </div>
                     <h3 className="font-bold leading-tight">{m.meal.title}</h3>
+                    {m.schedule && <p className="mt-1 text-xs text-teal-300">
+                        {tr(mealWeekdays[m.schedule.day])} · {tr(m.schedule.service === "lunch" ? "Midi" : "Soir")}
+                        {" · "}{tr(m.schedule.mode === "reheat" ? "Prêt à réchauffer" : "À cuisiner")}
+                        {m.schedule.nextLunch > 0 && <span className="block">{tr("1 portion pour demain midi")}</span>}
+                    </p>}
                     {data.drafts[recipeKey(plan,m)]&&<p className="mt-1 text-xs text-amber-300">Modification en attente</p>}
                 </div>
             </button>

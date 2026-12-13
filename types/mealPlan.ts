@@ -1,3 +1,5 @@
+import type { MealSchedule } from "@/lib/mealSchedule";
+
 export type MealPlan = {
     selection_id?: string | null;
     requested_wishes?: string[];
@@ -13,6 +15,7 @@ export type MealPlan = {
 };
 
 export type MealDay = {
+    schedule?: MealSchedule;
     date: string;
     weekday: string;
     meal: {

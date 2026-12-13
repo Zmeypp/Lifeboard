@@ -104,6 +104,14 @@ export async function POST(req: Request) {
                     },
                     { status: 422 },
                 );
+            if (b.recipe.schedule?.mode === "reheat") {
+                const method = result.meal.reheat_method;
+                const equipment = method === "microwave" ? "Micro-ondes" : method === "oven" ? "Four" : null;
+                if (!equipment || (preferences.equipment.length && !preferences.equipment.includes(equipment)) ||
+                    result.ingredients.length !== 1 || result.ingredients[0].from_pantry || result.recipe.length > 2) {
+                    return Response.json({ error: "Le nouveau plat doit rester prêt à réchauffer." }, { status: 422 });
+                }
+            }
             return Response.json({
                 recipe: {
                     ...result,

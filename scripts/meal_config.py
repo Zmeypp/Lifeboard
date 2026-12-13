@@ -36,6 +36,14 @@ Chaque emplacement numéroté ci-dessous est une recette indépendante, sans jou
 EXCEPTION TEMPORAIRE CONFIRMÉE : un emplacement peut contenir temporaryExceptions, liste de couples {family, product} explicitement autorisés par l'utilisateur pour son envie. Pour CET emplacement uniquement, une telle autorisation prime sur la règle d'exclusion de CETTE famille (y compris total), uniquement pour le produit nommé et uniquement si nécessaire à l'envie. Elle n'autorise ni les autres produits ni une autre recette ni les autres familles exclues ; elle ne modifie pas les préférences permanentes. Ne déduis jamais une autorisation de la seule présence d'une envie. Sans autorisation explicite, les exclusions habituelles restent prioritaires. Respecte toutes les autres contraintes, notamment budget, portions, équipement et temps. Si viande obligatoire est activé, un poisson explicitement autorisé dans une envie compte comme protéine animale pour cet emplacement uniquement.
 """
     prompt += json.dumps([{"recette":i+1,**slot} for i,slot in enumerate(SLOTS)],ensure_ascii=False)
+    if any(slot.get("schedule") for slot in SLOTS):
+        prompt += """
+PLANNING : pour chaque entrée, schedule.day vaut 0 (lundi) à 6 (dimanche), service indique midi ou soir.
+Garde l'ordre des entrées et les dates techniques consécutives du schéma, même si deux repas sont prévus le même jour réel.
+Le nombre portions inclut déjà schedule.nextLunch portions du lendemain midi : ne les ajoute pas une seconde fois.
+Pour mode cook, propose une recette habituelle. Pour mode reheat, propose uniquement un plat complet du commerce, déjà préparé, frais ou surgelé, à réchauffer au micro-ondes ou au four selon l'équipement autorisé. Aucun assemblage, découpage ou autre cuisson. Indique meal.reheat_method = "microwave" ou "oven" selon l'appareil utilisé. Mets uniquement le plat acheté dans ingredients, avec son nombre de portions à acheter, from_pantry false, et ajoute-le aux courses avec le même nom. Limite recipe à une ou deux étapes qui renvoient aux instructions de l'emballage. Cette règle remplace les 3 à 6 étapes pour ces plats. Les exclusions s'appliquent aussi à la composition du plat préparé. Si la composition dépend de la marque, indique quoi vérifier sur l'emballage.
+Pour ces plats préparés, catégorie frozen s'ils sont surgelés, grocery sinon. Si viande obligatoire, la viande doit faire partie du plat préparé sans article séparé.
+"""
     language = CONFIG.get("language", "fr")
     output_languages = {"fr": "français", "en": "anglais", "pt-BR": "portugais brésilien"}
     if language in ("en", "pt-BR"):
@@ -52,6 +60,18 @@ def validate_requested_plan(data):
     dates=set()
     for i,(day,slot) in enumerate(zip(days,SLOTS),1):
         meal=day.get('meal',{})
+        schedule = slot.get("schedule")
+        if schedule and schedule["mode"] == "reheat":
+            allowed = {"microwave": "Micro-ondes", "oven": "Four"}
+            equipment = PREFERENCES["equipment"]
+            method = meal.get("reheat_method")
+            ingredients = day.get("ingredients", [])
+            shopping = [item for items in data.get("shopping_list", {}).values() for item in items]
+            if (method not in allowed or (equipment and allowed[method] not in equipment)
+                    or not 1 <= len(day.get("recipe", [])) <= 2 or len(ingredients) != 1
+                    or ingredients[0].get("from_pantry") is not False
+                    or not any(item.get("name") == ingredients[0].get("name") for item in shopping)):
+                raise ValueError(f"Repas {i} : plat préparé à réchauffer ou liste de courses non conforme.")
         if meal.get('portions')!=slot['portions']: raise ValueError(f'Recette {i} : portions non conformes.')
         if not isinstance(meal.get('total_time'),(int,float)) or not 0 < meal['total_time'] <= PREFERENCES['maxMinutes']: raise ValueError(f'Recette {i} : temps non conforme.')
         title=meal.get('title','').strip().casefold()
