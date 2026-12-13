@@ -6,8 +6,9 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from meal_config import CONFIG, COUNT, SLOTS, customize_prompt, validate_requested_plan
+from gemini_key import load_gemini_key
 
-client = genai.Client(api_key="AQ.Ab8RN6KH6UEZktI8x6R40Zh6Z1mEYSfse1joI_PnhryXk9yWJQ")
+client = genai.Client(api_key=load_gemini_key())
 
 MODELS = [
     "gemini-2.5-flash",
