@@ -11,9 +11,8 @@ from gemini_key import load_gemini_key
 client = genai.Client(api_key=load_gemini_key())
 
 MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-2.0-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
 ]
 
 RETRYABLE_CODES = {429, 500, 503, 504}
@@ -226,14 +225,18 @@ def generate_with_fallback(
                 return response.text
 
             except errors.APIError as error:
-                last_error = error
                 code = getattr(error, "code", None)
+                if last_error is None or code != 404:
+                    last_error = error
                 message = getattr(error, "message", str(error))
 
                 print(
                     f"Erreur avec {model} : {code} - {message}",
                     flush=True,
                 )
+
+                if code == 404:
+                    break
 
                 if code not in RETRYABLE_CODES:
                     raise
@@ -280,18 +283,24 @@ de contourner les exclusions. Ajuste toutes les quantités, instructions et prix
             raise ValueError("Empty revision response")
         print(json.dumps(json.loads(result), ensure_ascii=False))
     except Exception as error:
-        code = getattr(error, "code", None) or getattr(error.__cause__, "code", None)
+        cause = error.__cause__ or error
+        code = getattr(cause, "code", None)
         details = str(error).casefold()
         if code == 429:
             message = "Quota Gemini atteint. Réessaie plus tard."
         elif code in (401, 403) or "api_key_invalid" in details:
             message = "Gemini a refusé la clé ou ses autorisations."
+        elif code == 404:
+            message = "Les modèles Gemini configurés sont indisponibles pour ce projet (HTTP 404)."
+        elif code in (500, 503, 504):
+            message = f"Le service Gemini est temporairement indisponible (HTTP {code})."
         elif "name resolution" in details or "getaddrinfo" in details:
             message = "Le Raspberry ne parvient pas à joindre Gemini. Vérifie sa connexion Internet."
         elif isinstance(error, ValueError):
             message = "Gemini n’a pas renvoyé une recette exploitable. Tu peux relancer la demande."
         else:
-            message = "Gemini n’a pas pu générer le plat. Réessaie plus tard."
+            diagnostic = f"HTTP {code}" if isinstance(code, int) else type(cause).__name__
+            message = f"Gemini n’a pas pu générer le plat ({diagnostic})."
         print(json.dumps({"error": message}, ensure_ascii=False))
     sys.exit(0)
 
