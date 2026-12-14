@@ -625,16 +625,19 @@ export function GenerationSetup({
     onConfirm: (slots: RecipeSlot[]) => void;
 }) {
     const { tr } = useI18n();
-    const [weekly, setWeekly] = useState(true);
-    const [freeSlots, setFreeSlots] = useState(() => defaultSlots(preferences));
+    const [advanced, setAdvanced] = useState(false);
+    const [quietWeekend, setQuietWeekend] = useState(false);
+    const [freeSlots, setFreeSlots] = useState(() =>
+        defaultSlots({ ...preferences, count: Math.max(7, preferences.count), portions: Math.max(2, preferences.portions) }),
+    );
     const [week, setWeek] = useState(() => Array.from({ length: 14 }, (_, i) => ({
         mode: (i % 2 ? "cook" : "skip") as "cook" | "reheat" | "skip",
-        nextLunch: false,
+        nextLunch: i % 2 === 1,
         slot: { portions: 1, wish: "" } as RecipeSlot,
     })));
     const indices = week.flatMap((entry, i) => entry.mode === "skip" ||
         (i > 0 && i % 2 === 0 && week[i - 1].nextLunch) ? [] : [i]);
-    const slots = weekly ? indices.map((i): RecipeSlot => {
+    const slots = advanced ? indices.map((i): RecipeSlot => {
         const entry = week[i];
         const nextLunch = entry.nextLunch ? 1 : 0;
         return {
@@ -642,7 +645,11 @@ export function GenerationSetup({
             portions: entry.slot.portions + nextLunch,
             schedule: { day: Math.floor(i / 2), service: i % 2 ? "dinner" : "lunch", mode: entry.mode === "reheat" ? "reheat" : "cook", nextLunch },
         };
-    }) : freeSlots;
+    }) : freeSlots.slice(0, quietWeekend ? 7 : preferences.count).map((slot, day): RecipeSlot => {
+        if (!quietWeekend) return slot;
+        const mode = day === 4 || day === 5 ? "reheat" : "cook";
+        return { ...slot, schedule: { day, service: "dinner", mode, nextLunch: 1 } };
+    });
     const slotLabel = (slot: RecipeSlot, i: number) => slot.schedule
         ? `${tr(mealWeekdays[slot.schedule.day])} · ${tr(slot.schedule.service === "lunch" ? "Midi" : "Soir")}`
         : `${tr("Recette")} ${i + 1}`;
@@ -681,7 +688,7 @@ export function GenerationSetup({
             ...v, ...patch,
             ...(patch.wish !== undefined && patch.wish !== v.wish ? { temporaryExceptions: [] } : {}),
         });
-        if (weekly) {
+        if (advanced) {
             setWeek((entries) => entries.map((v, j) => j === indices[i] ? { ...v, slot: update(v.slot) } : v));
         } else {
             setFreeSlots((entries) => entries.map((v, j) => i === j ? update(v) : v));
@@ -701,7 +708,7 @@ export function GenerationSetup({
                             {tr("Configurer ta sélection")}
                         </h2>
                         <p className="text-slate-400 text-sm">
-                            {weekly ? `${slots.length} repas · ${tr("Budget")} ${preferences.budget} €` : tr("{count} recettes libres · budget {budget} € · sans jour attribué", {count:preferences.count,budget:preferences.budget})}
+                            {advanced || quietWeekend ? `${slots.length} repas · ${tr("Budget")} ${preferences.budget} €` : tr("{count} recettes libres · budget {budget} € · sans jour attribué", {count:preferences.count,budget:preferences.budget})}
                         </p>
                     </div>
                     <button
@@ -717,14 +724,20 @@ export function GenerationSetup({
                     data-lb-scroll
                     {...scroll}
                 >
-                    <label className="flex items-center flex-wrap gap-2">
-                        {tr("Organisation")}
-                        <select className="lb-select" value={weekly ? "week" : "free"} onChange={(e) => setWeekly(e.target.value === "week")}>
-                            <option value="week">{tr("Planning midi et soir")}</option>
-                            <option value="free">{tr("Sélection libre")}</option>
-                        </select>
-                    </label>
-                    {weekly && <div className="space-y-2">
+                    {!advanced && <div className="lb-recipe-setup rounded-xl p-3 space-y-2">
+                        <p className="text-sm text-teal-300">{tr("Une portion pour le soir et une pour le lendemain midi sont prévues pour chaque plat.")}</p>
+                        <label className="flex items-center gap-3 cursor-pointer py-2">
+                            <input type="checkbox" className="size-5 accent-teal-400" checked={quietWeekend} onChange={(e) => setQuietWeekend(e.target.checked)} />
+                            <span>
+                                <strong className="block">{tr("Week-end tranquille")}</strong>
+                                <span className="text-sm text-slate-400">{tr("Vendredi et samedi soir : plats à réchauffer, avec une portion pour le lendemain midi. Dimanche soir : à cuisiner.")}</span>
+                            </span>
+                        </label>
+                    </div>}
+                    <button className="lb-secondary" type="button" aria-expanded={advanced} onClick={() => setAdvanced((value) => !value)}>
+                        {tr(advanced ? "Revenir à la sélection habituelle" : "Personnaliser les midis et les soirs")}
+                    </button>
+                    {advanced && <div className="space-y-2">
                         {mealWeekdays.map((day, dayIndex) => (
                             <div key={day} className="lb-recipe-setup rounded-xl p-3 grid gap-2 sm:grid-cols-[6rem_1fr_1fr]">
                                 <strong>{tr(day)}</strong>
@@ -757,21 +770,19 @@ export function GenerationSetup({
                             </div>
                         ))}
                     </div>}
-                    {!weekly && <p className="text-sm text-teal-300">
-                        {tr("Choisis les portions de chaque recette. Pour un invité, mets 4 portions sur le plat souhaité et associe éventuellement une envie.")}
-                    </p>}
                     {slots.map((s, i) => (
                         <div className="lb-recipe-setup rounded-xl p-3" key={i}>
                             <div className="flex flex-wrap items-center gap-3">
                                 <strong className="min-w-24">
                                     {slotLabel(s, i)}
+                                    {s.schedule?.mode === "reheat" && <span className="block text-xs font-normal text-teal-300">{tr("Prêt à réchauffer")}</span>}
                                 </strong>
                                 <label className="flex items-center gap-2 text-sm">
-                                    {tr(weekly ? "Portions à table" : "Portions")}
+                                    {tr(advanced ? "Portions à table" : "Portions")}
                                     <select
                                         aria-label={`${tr("Portions")} · ${tr("Recette")} ${i + 1}`}
                                         className="lb-select"
-                                        value={s.portions - (s.schedule?.nextLunch ?? 0)}
+                                        value={s.portions - (advanced ? s.schedule?.nextLunch ?? 0 : 0)}
                                         onChange={(e) =>
                                             edit(i, {
                                                 portions: Number(
@@ -781,8 +792,8 @@ export function GenerationSetup({
                                         }
                                     >
                                         {Array.from(
-                                            { length: 12 - (s.schedule?.nextLunch ?? 0) },
-                                            (_, n) => n + 1,
+                                            { length: advanced ? 12 - (s.schedule?.nextLunch ?? 0) : 11 },
+                                            (_, n) => n + (advanced ? 1 : 2),
                                         ).map((n) => (
                                             <option key={n}>{n}</option>
                                         ))}
@@ -811,7 +822,7 @@ export function GenerationSetup({
                                     ))}
                                 </select>
                             </div>
-                            {!!s.schedule?.nextLunch && <p className="text-xs text-teal-300">{tr("1 portion supplémentaire pour demain midi, incluse dans les courses.")}</p>}
+                            {advanced && !!s.schedule?.nextLunch && <p className="text-xs text-teal-300">{tr("1 portion supplémentaire pour demain midi, incluse dans les courses.")}</p>}
                             {s.wish && (
                                 <WishExceptions
                                     wish={s.wish}
