@@ -200,9 +200,6 @@ prompt = (
 )
 prompt = customize_prompt(prompt)
 
-print("Semaine générée :", week_start, "→", week_end)
-print("Date de génération :", generated_at)
-
 def generate_with_fallback(
     prompt: str,
     max_retries_per_model: int = 4,
@@ -259,7 +256,7 @@ def generate_with_fallback(
     raise RuntimeError(
         "Tous les modèles ont échoué. "
         f"Dernière erreur : {last_error}"
-    )
+    ) from last_error
 
 import os
 if os.environ.get("LIFEBOARD_RECIPE_REVISION"):
@@ -276,10 +273,30 @@ de contourner les exclusions. Ajuste toutes les quantités, instructions et prix
     if (revision["recipe"].get("schedule") or {}).get("mode") == "reheat":
         revision_prompt += "\nConserve le mode prêt à réchauffer : un seul plat complet acheté déjà préparé, sans assemblage, à réchauffer au micro-ondes ou au four selon l'équipement autorisé. Indique meal.reheat_method (microwave ou oven) et donne une ou deux étapes qui suivent l'emballage."
     revision_prompt += "\nRecette et demande : " + json.dumps(revision, ensure_ascii=False)
-    with redirect_stdout(sys.stderr):
-        result = generate_with_fallback(revision_prompt, max_retries_per_model=0)
-    print(result)
+    try:
+        with redirect_stdout(sys.stderr):
+            result = generate_with_fallback(revision_prompt, max_retries_per_model=0)
+        if not result:
+            raise ValueError("Empty revision response")
+        print(json.dumps(json.loads(result), ensure_ascii=False))
+    except Exception as error:
+        code = getattr(error, "code", None) or getattr(error.__cause__, "code", None)
+        details = str(error).casefold()
+        if code == 429:
+            message = "Quota Gemini atteint. Réessaie plus tard."
+        elif code in (401, 403) or "api_key_invalid" in details:
+            message = "Gemini a refusé la clé ou ses autorisations."
+        elif "name resolution" in details or "getaddrinfo" in details:
+            message = "Le Raspberry ne parvient pas à joindre Gemini. Vérifie sa connexion Internet."
+        elif isinstance(error, ValueError):
+            message = "Gemini n’a pas renvoyé une recette exploitable. Tu peux relancer la demande."
+        else:
+            message = "Gemini n’a pas pu générer le plat. Réessaie plus tard."
+        print(json.dumps({"error": message}, ensure_ascii=False))
     sys.exit(0)
+
+print("Semaine générée :", week_start, "→", week_end)
+print("Date de génération :", generated_at)
 
 try:
     result = generate_with_fallback(
