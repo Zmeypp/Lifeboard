@@ -55,8 +55,34 @@ export async function POST(req: Request) {
             { status: 409 },
         );
     try {
-        const b = await req.json(),
-            preferences = normalizePreferences(b.preferences);
+        const b = await req.json();
+        if (busy)
+            return Response.json({ error: "Une modification est déjà en cours." }, { status: 409 });
+        if (b.imageOnly === true) {
+            if (!valid(b.recipe) || !/^\d{4}-\d{2}-\d{2}$/.test(b.recipe.date))
+                return Response.json({ error: "Recette invalide." }, { status: 400 });
+            busy = true;
+            try {
+                const { date, meal, ingredients } = b.recipe as MealDay;
+                await run("python3", [join(process.cwd(), "scripts", "generate_images.py")], {
+                    timeout: 90000,
+                    env: {
+                        ...process.env,
+                        LIFEBOARD_SINGLE_MEAL_IMAGE: JSON.stringify({
+                            date,
+                            meal: { title: meal.title, description: meal.description },
+                            ingredients: ingredients.map(({ name }) => ({ name })),
+                        }),
+                    },
+                });
+                return Response.json({ ok: true });
+            } catch {
+                return Response.json({ error: "Impossible de générer l’image de ce plat." }, { status: 502 });
+            } finally {
+                busy = false;
+            }
+        }
+        const preferences = normalizePreferences(b.preferences);
         if (!preferences || !valid(b.recipe) || !str(b.request, 500))
             return Response.json(
                 { error: "Demande invalide." },

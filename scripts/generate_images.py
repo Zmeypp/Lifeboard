@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -316,6 +317,8 @@ def decode_cloudflare_image(
 
 def generate_image(
     day: dict,
+    output_dir: Path = OUTPUT_DIR,
+    max_attempts: int = MAX_ATTEMPTS,
 ) -> Path:
     date = day["date"]
     meal = day["meal"]
@@ -334,7 +337,7 @@ def generate_image(
     url = get_cloudflare_url()
 
     filename = (
-        OUTPUT_DIR
+        output_dir
         / f"{date}_{slugify(title)}.jpg"
     )
 
@@ -346,12 +349,12 @@ def generate_image(
 
     for attempt in range(
         1,
-        MAX_ATTEMPTS + 1,
+        max_attempts + 1,
     ):
         try:
             print(
                 f"Génération : {title} "
-                f"(tentative {attempt}/{MAX_ATTEMPTS})",
+                f"(tentative {attempt}/{max_attempts})",
                 flush=True,
             )
 
@@ -569,7 +572,7 @@ def generate_image(
             ):
                 raise
 
-            if attempt < MAX_ATTEMPTS:
+            if attempt < max_attempts:
                 delay = 5 * attempt
 
                 print(
@@ -584,7 +587,7 @@ def generate_image(
 
     raise RuntimeError(
         f"Impossible de générer l'image « {title} » "
-        f"après {MAX_ATTEMPTS} tentatives : "
+        f"après {max_attempts} tentatives : "
         f"{last_error}"
     )
 
@@ -704,4 +707,17 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    single_recipe = os.environ.get("LIFEBOARD_SINGLE_MEAL_IMAGE")
+    if single_recipe:
+        day = json.loads(single_recipe)
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day["date"]):
+            raise ValueError("Date de recette invalide.")
+        published = ROOT_DIR / "public" / "images"
+        published.mkdir(parents=True, exist_ok=True)
+        target = published / f'{day["date"]}_{slugify(day["meal"]["title"])}.jpg'
+        if not target.is_file():
+            with tempfile.TemporaryDirectory(dir=published) as directory:
+                image = generate_image(day, Path(directory), max_attempts=1)
+                os.replace(image, target)
+    else:
+        main()

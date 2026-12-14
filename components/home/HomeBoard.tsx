@@ -218,22 +218,56 @@ function Panel({
         </section>
     );
 }
-function FoodImage({ plan, meal }: { plan: MealPlan; meal: MealDay }) {
+async function generateMealImage(recipe: MealDay) {
+    const response = await fetch("/api/meals/revise", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageOnly: true, recipe }),
+    });
+    if (!response.ok) throw Error("Impossible de générer l’image de ce plat.");
+}
+
+function FoodImage({ plan, meal, canGenerate = false }: { plan: MealPlan; meal: MealDay; canGenerate?: boolean }) {
+    const [missing, setMissing] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+    const [version, setVersion] = useState(0);
+
+    async function generate() {
+        setLoading(true);
+        setError("");
+        try {
+            await generateMealImage(meal);
+            setVersion((value) => value + 1);
+            setMissing(false);
+        } catch {
+            setError("Impossible de générer l’image.");
+        } finally {
+            setLoading(false);
+        }
+    }
+
     return (
         <div className="relative h-36 overflow-hidden rounded-xl bg-gradient-to-br from-teal-900/50 to-orange-900/30">
             <div className="absolute inset-0 grid place-items-center text-orange-200/50">
                 <ChefHat size={42} />
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-                src={mealImage(plan, meal)}
+            {!missing && <img
+                src={`${mealImage(plan, meal)}&retry=${version}`}
                 alt=""
                 draggable={false}
                 className="absolute inset-0 h-full w-full object-cover"
-                onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                }}
-            />
+                onError={() => setMissing(true)}
+            />}
+            {missing && canGenerate && (
+                <div className="absolute inset-x-0 bottom-2 flex flex-col items-center gap-1">
+                    <button className="lb-secondary" disabled={loading} onClick={generate}>
+                        {loading ? "Création de l’image…" : "Générer l’image"}
+                    </button>
+                    {error && <span role="alert" className="text-sm text-white">{error}</span>}
+                </div>
+            )}
         </div>
     );
 }
@@ -346,10 +380,19 @@ export default function HomeBoard() {
                 }
                 replacements[id]=recipe;
             }
-            const current=latest.current;
-            if(current.plan?.generated_at!==snapshot.generated_at||current.generation?.isGenerating||pending.some(([id,d])=>current.data.cooked.includes(mealId(snapshot,d.original))||JSON.stringify(current.plan?.days.find(m=>recipeKey(snapshot,m)===id))!==JSON.stringify(d.original)))throw Error("La sélection a changé. Aucune modification appliquée.");
+            function checkSelection() {
+                const current=latest.current;
+                if(current.plan?.generated_at!==snapshot.generated_at||current.generation?.isGenerating||pending.some(([id,d])=>current.data.cooked.includes(mealId(snapshot,d.original))||JSON.stringify(current.plan?.days.find(m=>recipeKey(snapshot,m)===id))!==JSON.stringify(d.original)))throw Error("La sélection a changé. Aucune modification appliquée.");
+            }
+            checkSelection();
             const estimated=snapshot.budget.estimated+pending.reduce((n,[id,d])=>n+replacements[id].meal.estimated_cost-d.original.meal.estimated_cost,0);
             if(estimated>snapshot.budget.max&&!window.confirm(`La sélection estimée atteint ${estimated.toFixed(2)} € (budget ${snapshot.budget.max} €). Valider quand même ?`))return;
+            for (const [id, draft] of pending) {
+                if (!draft.requests.length) continue;
+                setCartProgress(`Création de l’image · ${replacements[id].meal.title}`);
+                await generateMealImage(replacements[id]).catch(() => undefined);
+            }
+            checkSelection();
             const receipt:RevisionReceipt={id:uid(),date:new Date().toISOString(),items:pending.map(([id,d])=>({title:d.original.meal.title,newTitle:replacements[id].meal.title,from:d.original.meal.portions,to:replacements[id].meal.portions,requests:d.requests}))};
             setData(d=>commitRecipeCart(d,snapshot,pending,replacements,receipt));
             setDetail(null);setCartOpen(false);setRevision("");
@@ -1659,7 +1702,7 @@ export default function HomeBoard() {
                             {...recipeScroll}
                         >
                             <div>
-                                <FoodImage plan={plan} meal={detail} />
+                                <FoodImage key={mealImage(plan, detail)} plan={plan} meal={detail} canGenerate />
                                 <p className="my-4 text-slate-300">
                                     {detail.meal.description}
                                 </p>
